@@ -1,9 +1,13 @@
 {
-  "name": "BE7000 Cafe — Remote Web Platform",
+  "name": "BE7000 Cafe — Xiaomi BE7000 Unified Control (Tết Edition)",
   "short_name": "BE7000 Cafe",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FBF7F2",
-  "theme_color": "#6D4C41",
-  "description": "Remote Web Control Platform for Xiaomi BE7000 OpenWrt (Cafe Sữa EN/VI)"
+  "background_color": "#FAF5EE",
+  "theme_color": "#7A1818",
+  "icons": [
+    { "src": "/app-icon-tet.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "description": "Unified Web, iOS & macOS Control Platform for Xiaomi BE7000 OpenWrt (Cafe Sữa Tết Edition)"
 }

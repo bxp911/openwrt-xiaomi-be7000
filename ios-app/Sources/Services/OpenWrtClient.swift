@@ -206,6 +206,39 @@ final class OpenWrtClient: ObservableObject {
         ubusSessionId = "00000000000000000000000000000000"
     }
 
+    // MARK: - Coffee Shop Wi-Fi Captive Portal (Banner & Video)
+    func applyCafePortal(
+        enabled: Bool,
+        shopName: String,
+        bannerTitle: String,
+        videoUrl: String,
+        bannerImageUrl: String,
+        countdownSec: Int
+    ) async {
+        if config.demoMode {
+            showToast(enabled ? "Demo: Đã bật Trang Chào Wi-Fi Quán Cafe (\(shopName))!" : "Demo: Đã tắt Trang Chào Wi-Fi")
+            return
+        }
+        do {
+            _ = try await callUbus(object: "be7000.portal", method: "apply", params: [
+                "enabled": enabled ? 1 : 0,
+                "shop_name": shopName,
+                "banner_title": bannerTitle,
+                "banner_subtitle": "Wi-Fi 7 Miễn phí tốc độ cao • Chúc Quý khách ngon miệng!",
+                "video_url": videoUrl,
+                "banner_image_url": bannerImageUrl,
+                "countdown_sec": countdownSec,
+                "require_login": 0,
+                "free_down_mbps": 20,
+                "free_up_mbps": 10,
+                "redirect_url": "https://be7000-cafe-web.vercel.app"
+            ])
+            showToast(enabled ? "Đã bật Trang Chào Wi-Fi (\(shopName))!" : "Đã tắt Trang Chào Wi-Fi")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
     // MARK: - Data Refresh
     func refreshAll() async {
         if config.demoMode {

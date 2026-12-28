@@ -48,9 +48,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
   <key>CFBundleIdentifier</key>
   <string>com.phibui.BE7000CafeMac</string>
   <key>CFBundleVersion</key>
-  <string>3.3.0</string>
+  <string>4.0.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>3.3.0</string>
+  <string>4.0.0</string>
   <key>CFBundleExecutable</key>
   <string>BE7000CafeMac</string>
   <key>CFBundlePackageType</key>

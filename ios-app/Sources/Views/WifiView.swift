@@ -151,6 +151,35 @@ struct WifiView: View {
                             .cafeCard(isDark: isDarkMode)
                         }
 
+                        // Coffee Shop Wi-Fi Captive Portal (Banner & Video)
+                        NavigationLink {
+                            CafePortalView(isDarkMode: $isDarkMode)
+                        } label: {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color(hex: 0xC62828).opacity(0.16))
+                                        .frame(width: 44, height: 44)
+                                    Image(systemName: "play.rectangle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(Color(hex: 0xC62828))
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(l10n.t("Trang Chào Wi-Fi Quán Cafe (Banner & Video)", "Coffee Shop Wi-Fi Portal (Banner & Video)"))
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                    Text(l10n.t("Tự phát Video quảng cáo, Banner & Đếm ngược khi vào Wi-Fi", "Auto-play promo video, banner & countdown on Wi-Fi join"))
+                                        .font(.caption)
+                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                            }
+                            .cafeCard(isDark: isDarkMode)
+                        }
+
                         // Connect Wi-Fi with Username & Password (802.1X Enterprise)
                         NavigationLink {
                             WifiEnterpriseView(isDarkMode: $isDarkMode)
@@ -299,5 +328,132 @@ private struct WifiQRSheet: View {
             return nil
         }
         return UIImage(cgImage: cgImage)
+    }
+}
+
+struct CafePortalView: View {
+    @EnvironmentObject var client: OpenWrtClient
+    @EnvironmentObject var l10n: LocalizationManager
+    @Binding var isDarkMode: Bool
+    @Environment(\.openURL) private var openURL
+
+    @State private var shopName = "BE7000 Cafe & Tea"
+    @State private var bannerTitle = "Chào mừng đến với BE7000 Cafe"
+    @State private var videoUrl = ""
+    @State private var bannerImageUrl = ""
+    @State private var countdownSec = 5
+
+    var body: some View {
+        ZStack {
+            CafeTheme.background(isDarkMode).ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(l10n.t("☕ Cổng Chào Wi-Fi Quán Cafe", "☕ Coffee Shop Wi-Fi Portal"))
+                            .font(.title3.bold())
+                            .foregroundStyle(Color(hex: 0xFFF8F0))
+                        Text(l10n.t("Khi khách vào Wi-Fi sẽ tự hiện Banner thương hiệu, Video giới thiệu quán, đếm ngược và nút Kết nối Miễn phí / VIP.", "Guests automatically see your brand banner, auto-play promo video, countdown, and Free / VIP login on Wi-Fi join."))
+                            .font(.caption)
+                            .foregroundStyle(Color(hex: 0xFFF8F0).opacity(0.88))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .background(CafeTheme.heroGradient)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(l10n.t("Cấu hình Banner & Video", "Banner & Video Settings"))
+                            .font(.headline)
+                            .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+
+                        TextField(l10n.t("Tên quán / Thương hiệu", "Shop / Brand Name"), text: $shopName)
+                            .textFieldStyle(.roundedBorder)
+                        TextField(l10n.t("Tiêu đề Banner chào mừng", "Welcome Banner Title"), text: $bannerTitle)
+                            .textFieldStyle(.roundedBorder)
+                        TextField(l10n.t("Link Video MP4 (trống = Video Cafe Sữa Tết)", "MP4 Video URL (blank = Built-in Cafe Animation)"), text: $videoUrl)
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        TextField(l10n.t("Link ảnh Banner nền (tùy chọn)", "Background Banner Image URL (optional)"), text: $bannerImageUrl)
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+
+                        Stepper(l10n.t("Đếm ngược xem quảng cáo: \(countdownSec) giây", "Watch countdown: \(countdownSec)s"), value: $countdownSec, in: 0...30)
+                            .font(.subheadline)
+                            .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+
+                        Button {
+                            Task {
+                                await client.applyCafePortal(
+                                    enabled: true,
+                                    shopName: shopName,
+                                    bannerTitle: bannerTitle,
+                                    videoUrl: videoUrl,
+                                    bannerImageUrl: bannerImageUrl,
+                                    countdownSec: countdownSec
+                                )
+                            }
+                        } label: {
+                            Label(l10n.t("Bật Trang Chào Quán Cafe", "Enable Coffee Shop Portal"), systemImage: "play.circle.fill")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(CafeTheme.heroGradient)
+                                .foregroundStyle(Color(hex: 0xFFF8F0))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                var comps = URLComponents(string: "https://be7000-cafe-web.vercel.app/portal")
+                                comps?.queryItems = [
+                                    URLQueryItem(name: "shop", value: shopName),
+                                    URLQueryItem(name: "title", value: bannerTitle),
+                                    URLQueryItem(name: "video", value: videoUrl),
+                                    URLQueryItem(name: "banner", value: bannerImageUrl),
+                                    URLQueryItem(name: "sec", value: "\(countdownSec)")
+                                ]
+                                if let u = comps?.url { openURL(u) }
+                            } label: {
+                                Label(l10n.t("Xem thử Banner & Video", "Live Preview"), systemImage: "eye.fill")
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(CafeTheme.latte.opacity(0.14))
+                                    .foregroundStyle(CafeTheme.latte)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+
+                            Button {
+                                Task {
+                                    await client.applyCafePortal(
+                                        enabled: false,
+                                        shopName: shopName,
+                                        bannerTitle: bannerTitle,
+                                        videoUrl: videoUrl,
+                                        bannerImageUrl: bannerImageUrl,
+                                        countdownSec: countdownSec
+                                    )
+                                }
+                            } label: {
+                                Text(l10n.t("Tắt Trang Chào", "Disable"))
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(CafeTheme.background(isDarkMode))
+                                    .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(CafeTheme.border(isDarkMode), lineWidth: 1))
+                            }
+                        }
+                    }
+                    .cafeCard(isDark: isDarkMode)
+                }
+                .padding(16)
+            }
+        }
+        .navigationTitle(l10n.t("Trang Chào Quán Cafe", "Cafe Wi-Fi Portal"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

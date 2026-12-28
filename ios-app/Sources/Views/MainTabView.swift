@@ -14,22 +14,22 @@ struct MainTabView: View {
 
             WifiView(isDarkMode: $isDarkMode)
                 .tabItem {
-                    Label("Wi-Fi", systemImage: "wifi")
+                    Label("Wi-Fi 7", systemImage: "wifi")
                 }
 
             DevicesView(isDarkMode: $isDarkMode)
                 .tabItem {
-                    Label(l10n.t("Thiết bị", "Devices"), systemImage: "laptopcomputer.and.iphone")
+                    Label(l10n.t("Bảo mật", "Security"), systemImage: "shield.checkered")
                 }
 
             AgentView(isDarkMode: $isDarkMode)
                 .tabItem {
-                    Label("Agent", systemImage: "sparkles")
+                    Label("AI Agent", systemImage: "sparkles")
                 }
 
             SettingsView(isDarkMode: $isDarkMode)
                 .tabItem {
-                    Label(l10n.t("Cài đặt", "Settings"), systemImage: "slider.horizontal.3")
+                    Label(l10n.t("Port & OTA", "Port & OTA"), systemImage: "slider.horizontal.3")
                 }
                 .badge(ota.hasAnyUpdate ? "OTA" : nil)
         }

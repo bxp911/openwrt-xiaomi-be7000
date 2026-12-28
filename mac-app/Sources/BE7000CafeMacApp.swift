@@ -4,22 +4,22 @@ import AppKit
 enum MacTab: String, CaseIterable, Identifiable {
     case quickSetup = "Setup Nhanh"
     case dashboard = "Tổng quan"
-    case wifi = "Wi-Fi 7 & User QoS"
+    case wifi = "Wi-Fi 7 & Cafe"
     case hardware = "Phần cứng v3.0"
-    case adblock = "Chặn Ads & IPTV"
-    case remote = "Mở Port & OTA"
-    case agent = "BE7000 AI Agent"
+    case adblock = "Bảo mật & IPTV"
+    case agent = "AI Agent"
+    case remote = "Port & OTA"
 
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .quickSetup: return "wand.and.stars"
-        case .dashboard: return "gauge.with.dots.needle.67percent"
+        case .dashboard: return "cup.and.saucer.fill"
         case .wifi: return "wifi"
         case .hardware: return "cpu.fill"
         case .adblock: return "shield.checkered"
-        case .remote: return "network.badge.shield.half.filled"
         case .agent: return "sparkles"
+        case .remote: return "network.badge.shield.half.filled"
         }
     }
 }
@@ -218,25 +218,41 @@ struct MacRootView: View {
 
     private var headerBanner: some View {
         HStack(spacing: 16) {
-            ZStack {
-                Circle().fill(Color.white.opacity(0.16)).frame(width: 54, height: 54)
-                Image(systemName: "wifi.router.fill").font(.title).foregroundStyle(Color(red: 1.0, green: 0.95, blue: 0.90))
+            Group {
+                if let appIcon = NSApp.applicationIconImage {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 58, height: 58)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.yellow.opacity(0.65), lineWidth: 1.5))
+                        .shadow(color: .black.opacity(0.28), radius: 8, y: 4)
+                } else {
+                    ZStack {
+                        Circle().fill(Color.white.opacity(0.16)).frame(width: 54, height: 54)
+                        Image(systemName: "wifi.router.fill").font(.title).foregroundStyle(Color(red: 1.0, green: 0.95, blue: 0.90))
+                    }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(client.model) • Cafe Sữa macOS")
+                Text("\(client.model) • Cafe Sữa Tết v4.0")
                     .font(.title2.bold())
                     .foregroundStyle(.white)
-                Text("\(client.firmware) • IPQ9554 4×A73 • 4×2.5G • Wi-Fi 7 • 1GB DDR4")
+                Text("\(client.firmware) • IPQ9554 4×A73 • 4×2.5G • Wi-Fi 7 MLO • 1GB DDR4")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.86))
+                    .foregroundStyle(.white.opacity(0.88))
             }
             Spacer()
+            Button("⚡ Setup Nhanh") { withAnimation { selectedTab = .quickSetup } }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(red: 0.85, green: 0.62, blue: 0.16))
             Button("Làm mới") { Task { await client.refreshAll() } }
                 .buttonStyle(.borderedProminent)
                 .tint(crema)
         }
         .padding(20)
         .background(heroGrad)
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.yellow.opacity(0.35), lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
     }
@@ -472,6 +488,20 @@ struct MacRootView: View {
                     }.buttonStyle(.bordered)
                     Button("Tắt Trang Chào") {
                         Task { await client.runAction(object: "be7000.portal", method: "apply", params: ["enabled": 0], okMessage: "Đã tắt Trang Chào Wi-Fi") }
+                    }.buttonStyle(.bordered)
+                }
+            }
+
+            cardBox(title: "Universal Mesh Đa Hãng & NFC Wi-Fi Tap") {
+                HStack(spacing: 10) {
+                    Button("Mesh Có Dây Đa Hãng (802.11k/v/r)") {
+                        Task { await client.runAction(object: "be7000.mesh", method: "apply", params: ["mode": "universal_roaming", "mesh_id": "BE7000_Universal_Mesh"], okMessage: "Đã bật Mesh Có Dây Đa Hãng (802.11k/v/r)") }
+                    }.buttonStyle(.borderedProminent).tint(latte)
+                    Button("Mesh 802.11s (OpenWrt)") {
+                        Task { await client.runAction(object: "be7000.mesh", method: "apply", params: ["mode": "mesh_80211s", "mesh_id": "BE7000_Universal_Mesh"], okMessage: "Đã bật Mesh 802.11s + BATMAN") }
+                    }.buttonStyle(.bordered)
+                    Button("Kiểm tra NFC Wi-Fi") {
+                        Task { await client.runAction(object: "be7000.nfc", method: "status", okMessage: "NFC Wi-Fi Tap đã sẵn sàng trên BE7000!") }
                     }.buttonStyle(.bordered)
                 }
             }

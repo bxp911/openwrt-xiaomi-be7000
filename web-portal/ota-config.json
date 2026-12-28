@@ -1,11 +1,11 @@
 {
-  "ota_hub_version": "3.5.0",
+  "ota_hub_version": "4.0.0",
   "updated_at": "2026-12-28",
-  "web_version": "3.5.0",
-  "router_hotpatch_version": "3.5.0",
-  "ios_hotconfig_version": "3.5.0",
-  "notes_vi": "Tự động nhận diện kết nối Wi-Fi (en0 Gateway & SSID) và bật chuyển ngay đến trang Setup Nhanh trên iPhone, Mac & Web.",
-  "notes_en": "Auto-detect Wi-Fi connection (Gateway IP & SSID) and immediately launch Quick Setup on iPhone, Mac & Web.",
+  "web_version": "4.0.0",
+  "router_hotpatch_version": "4.0.0",
+  "ios_hotconfig_version": "4.0.0",
+  "notes_vi": "Thiết kế lại giao diện đồng nhất 100% tính năng trên Web • iPhone • macOS + Logo & App Icon Tết Nguyên Đán (Hoa Đào & Hoa Mai).",
+  "notes_en": "Redesigned unified UI with 100% feature parity across Web, iPhone & macOS + Lunar New Year (Tết Nguyên Đán) App Icon & Logo.",
   "adblock_lists_count": 12,
   "iptv_presets": {
     "viettel_vlan": "2501",

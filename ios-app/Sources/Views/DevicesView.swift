@@ -22,6 +22,45 @@ struct DevicesView: View {
 
                 ScrollView {
                     VStack(spacing: 12) {
+                        // Unified Security & IPTV Quick Access (Matches Web & macOS)
+                        HStack(spacing: 10) {
+                            NavigationLink {
+                                AdBlockView(isDarkMode: $isDarkMode)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Image(systemName: "shield.checkered")
+                                        .font(.title3)
+                                        .foregroundStyle(CafeTheme.latte)
+                                    Text(l10n.t("Chặn Ads TikTok/FB", "AdBlock TikTok/FB"))
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                    Text("DNS + QUIC 443")
+                                        .font(.caption2)
+                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .cafeCard(isDark: isDarkMode)
+                            }
+
+                            NavigationLink {
+                                IPTVView(isDarkMode: $isDarkMode)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Image(systemName: "tv.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(CafeTheme.crema)
+                                    Text(l10n.t("Truyền hình IPTV", "IPTV Multicast"))
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                    Text("Viettel • VNPT • FPT")
+                                        .font(.caption2)
+                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .cafeCard(isDark: isDarkMode)
+                            }
+                        }
+
                         // Sync Devices & Credentials from Old Wi-Fi Router
                         NavigationLink {
                             WifiSyncView(isDarkMode: $isDarkMode)

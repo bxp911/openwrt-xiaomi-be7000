@@ -1,19 +1,66 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
-    <linearGradient id="cafeBg" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#3E2723"/>
-      <stop offset="60%" stop-color="#795548"/>
-      <stop offset="100%" stop-color="#C89B6E"/>
+    <radialGradient id="tetCafeBg" cx="35%" cy="25%" r="80%">
+      <stop offset="0%" stop-color="#8D5B4C"/>
+      <stop offset="52%" stop-color="#4A2720"/>
+      <stop offset="100%" stop-color="#24110D"/>
+    </radialGradient>
+    <linearGradient id="tetGoldRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="45%" stop-color="#FFB300"/>
+      <stop offset="100%" stop-color="#D84315"/>
+    </linearGradient>
+    <linearGradient id="tetWave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFF8E1"/>
+      <stop offset="50%" stop-color="#FFE0B2"/>
+      <stop offset="100%" stop-color="#FFD54F"/>
     </linearGradient>
   </defs>
-  <circle cx="128" cy="128" r="118" fill="url(#cafeBg)" stroke="#F3E3D0" stroke-width="6"/>
-  <g fill="none" stroke="#FFF8F0" stroke-width="11" stroke-linecap="round">
-    <path d="M98 134 A42 42 0 0 1 158 134"/>
-    <path d="M78 114 A70 70 0 0 1 178 114"/>
-    <path d="M58 94 A98 98 0 0 1 198 94"/>
+
+  <!-- Outer Festive Crimson-Gold Ring -->
+  <circle cx="128" cy="128" r="120" fill="#8E1616"/>
+  <circle cx="128" cy="128" r="113" fill="url(#tetCafeBg)" stroke="url(#tetGoldRing)" stroke-width="6"/>
+  <circle cx="128" cy="128" r="103" fill="none" stroke="rgba(255,224,130,0.35)" stroke-width="1.5" stroke-dasharray="6 5"/>
+
+  <!-- Luminous Wi-Fi 7 Signal Arcs -->
+  <g fill="none" stroke="url(#tetWave)" stroke-width="11.5" stroke-linecap="round">
+    <path d="M96 138 A44 44 0 0 1 160 138"/>
+    <path d="M75 117 A73 73 0 0 1 181 117"/>
+    <path d="M55 96 A102 102 0 0 1 201 96"/>
   </g>
-  <g transform="translate(128 176) rotate(-20)">
-    <ellipse cx="0" cy="0" rx="22" ry="15" fill="#FFF8F0"/>
-    <path d="M-16 -1 C-4 7, 4 -7, 16 1" fill="none" stroke="#5D4037" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Signature Cafe Sữa Coffee Bean -->
+  <g transform="translate(128 180) rotate(-18)">
+    <ellipse cx="0" cy="0" rx="23" ry="15.5" fill="#FFF8E7" stroke="#FFD54F" stroke-width="2.5"/>
+    <path d="M-16 -1 C-4 7, 4 -7, 16 1" fill="none" stroke="#4E2A22" stroke-width="3.8" stroke-linecap="round"/>
   </g>
+
+  <!-- Hoa Đào (Peach Blossom - Top Left) -->
+  <g transform="translate(52 54) scale(0.56)">
+    <g transform="translate(32 32)">
+      <ellipse rx="10" ry="16" cy="-15" fill="#F48FB1"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#EC407A" transform="rotate(72)"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#F48FB1" transform="rotate(144)"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#EC407A" transform="rotate(216)"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#F48FB1" transform="rotate(288)"/>
+      <circle r="7" fill="#FFF59D"/>
+    </g>
+  </g>
+
+  <!-- Hoa Mai (Apricot Blossom - Top Right) -->
+  <g transform="translate(168 50) scale(0.58)">
+    <g transform="translate(32 32)">
+      <ellipse rx="10" ry="16" cy="-15" fill="#FFD54F"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#FFB300" transform="rotate(72)"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#FFD54F" transform="rotate(144)"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#FFB300" transform="rotate(216)"/>
+      <ellipse rx="10" ry="16" cy="-15" fill="#FFD54F" transform="rotate(288)"/>
+      <circle r="7" fill="#D84315"/>
+    </g>
+  </g>
+
+  <!-- Mini Golden Tết Sparkles -->
+  <circle cx="52" cy="186" r="4" fill="#FFD54F"/>
+  <circle cx="204" cy="186" r="4" fill="#F48FB1"/>
+  <circle cx="128" cy="34" r="3.5" fill="#FFE082"/>
 </svg>

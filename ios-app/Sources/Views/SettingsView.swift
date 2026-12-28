@@ -107,6 +107,30 @@ struct SettingsView: View {
                         }
                         .cafeCard(isDark: isDarkMode)
 
+                        // Remote WAN Port Opening Card (Unified with Web & macOS)
+                        NavigationLink {
+                            RemoteWebView(isDarkMode: $isDarkMode)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "network.badge.shield.half.filled")
+                                    .font(.title2)
+                                    .foregroundStyle(CafeTheme.latte)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(l10n.t("Mở Port WAN & Truy cập Từ xa", "WAN Port Opening & Remote Access"))
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                    Text(l10n.t("HTTPS :8443 • SSH :2222 • WireGuard :51820 + BanIP", "HTTPS :8443 • SSH :2222 • WireGuard :51820 + BanIP"))
+                                        .font(.caption)
+                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                            }
+                            .cafeCard(isDark: isDarkMode)
+                        }
+
                         // OTA Updates Card (Firmware + iPhone App)
                         NavigationLink {
                             OTAUpdateView(isDarkMode: $isDarkMode)
