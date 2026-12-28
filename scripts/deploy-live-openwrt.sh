@@ -113,7 +113,7 @@ ssh "${TARGET}" '
   if [ ! -f /etc/config/bilingual ]; then
     cat > /etc/config/bilingual <<EOF
 config ota '\''ota'\''
-	option manifest_url '\''https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/ota-manifest.json'\''
+	option manifest_url '\''https://github.com/bxp911/openwrt-xiaomi-be7000/releases/latest/download/ota-manifest.json'\''
 	option auto_check '\''1'\''
 EOF
   fi

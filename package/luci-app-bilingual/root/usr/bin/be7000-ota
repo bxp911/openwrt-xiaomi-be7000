@@ -5,7 +5,7 @@
 # ==============================================================================
 set -eu
 
-OTA_URL="$(uci -q get bilingual.ota.manifest_url || echo 'https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/ota-manifest.json')"
+OTA_URL="$(uci -q get bilingual.ota.manifest_url || echo 'https://github.com/bxp911/openwrt-xiaomi-be7000/releases/latest/download/ota-manifest.json')"
 CURRENT_VERSION="$(cat /etc/be7000-version 2>/dev/null || echo '1.0.0')"
 TMP_MANIFEST="/tmp/be7000-ota-manifest.json"
 TMP_FIRMWARE="/tmp/be7000-sysupgrade.bin"

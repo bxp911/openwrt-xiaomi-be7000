@@ -17,7 +17,7 @@
           "version": "1.0.0",
           "date": "2026-12-27",
           "localizedDescription": "Initial release with Cafe Sữa theme, EN/VI switcher, Wi-Fi 7 QR sharing, and Firmware + App OTA.",
-          "downloadURL": "https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/BE7000Cafe.ipa",
+          "downloadURL": "https://github.com/bxp911/openwrt-xiaomi-be7000/releases/latest/download/BE7000Cafe.ipa",
           "size": 5242880,
           "minOSVersion": "16.0"
         }

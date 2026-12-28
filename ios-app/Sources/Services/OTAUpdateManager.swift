@@ -34,7 +34,7 @@ struct DynamicOTAConfig: Codable, Equatable {
 
 @MainActor
 final class OTAUpdateManager: ObservableObject {
-    @AppStorage("ota_github_repo") var githubRepo: String = "OWNER/openwrt-xiaomi-be7000" {
+    @AppStorage("ota_github_repo") var githubRepo: String = "bxp911/openwrt-xiaomi-be7000" {
         didSet { objectWillChange.send() }
     }
     @AppStorage("ota_hotconfig_version") var installedHotConfigVersion: String = "2.0.0"
@@ -172,9 +172,9 @@ final class OTAUpdateManager: ObservableObject {
                 build: 2,
                 notesVI: "Hỗ trợ cập nhật OTA không dây cho cả Firmware BE7000 và App iPhone.",
                 notesEN: "Added wireless OTA updates for both BE7000 Firmware and iPhone App.",
-                itmsManifestURL: "https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/ios-manifest.plist",
-                altstoreSourceURL: "https://raw.githubusercontent.com/OWNER/openwrt-xiaomi-be7000/main/ota/altstore-source.json",
-                downloadURL: "https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/BE7000Cafe.ipa"
+                itmsManifestURL: "https://github.com/bxp911/openwrt-xiaomi-be7000/releases/latest/download/ios-manifest.plist",
+                altstoreSourceURL: "https://raw.githubusercontent.com/bxp911/openwrt-xiaomi-be7000/main/ota/altstore-source.json",
+                downloadURL: "https://github.com/bxp911/openwrt-xiaomi-be7000/releases/latest/download/BE7000Cafe.ipa"
             )
             return
         }
