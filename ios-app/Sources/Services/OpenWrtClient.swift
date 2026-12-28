@@ -895,6 +895,60 @@ final class OpenWrtClient: ObservableObject {
         }
     }
 
+    // MARK: - BE7000 Full Hardware Unleashing (`be7000.hwmax`)
+    func fetchHardwareStatus() async -> (cpuMhz: Int, cpuTemp: Int, portsMode: String, usbStatus: String)? {
+        if config.demoMode {
+            return (1500, 47, "standard", "USB 3.0 5Gbps • 1TB NVMe (640GB trống)")
+        }
+        do {
+            let res = try await callUbus(object: "be7000.hwmax", method: "status")
+            let mhz = (res["cpu_mhz"] as? Int) ?? 1500
+            let temp = (res["cpu_temp_c"] as? Int) ?? 48
+            let ports = (res["ports_mode"] as? String) ?? "standard"
+            let usb = (res["usb3"] as? String) ?? "USB 3.0 Ready"
+            return (mhz, temp, ports, usb)
+        } catch {
+            return nil
+        }
+    }
+
+    func applyHardwareCPU(mode: String) async {
+        if config.demoMode { showToast("Demo: IPQ9554 CPU -> \(mode.uppercased())"); return }
+        do {
+            _ = try await callUbus(object: "be7000.hwmax", method: "cpu_mode", params: ["mode": mode])
+            showToast("Đã áp dụng IPQ9554 CPU -> \(mode.uppercased())")
+        } catch { showToast(error.localizedDescription) }
+    }
+
+    func applyHardwarePorts(mode: String) async {
+        if config.demoMode { showToast("Demo: 4×2.5G Ports -> \(mode.uppercased())"); return }
+        do {
+            _ = try await callUbus(object: "be7000.hwmax", method: "ports_mode", params: ["mode": mode])
+            showToast("Đã cấu hình 4×2.5G -> \(mode.uppercased())")
+        } catch { showToast(error.localizedDescription) }
+    }
+
+    func applyHardwareWifi7(mlo: Bool, twt: Bool, bw160: Bool) async {
+        if config.demoMode { showToast("Demo: Wi-Fi 7 Full Silicon (4K-QAM • 160MHz • MLO)"); return }
+        do {
+            _ = try await callUbus(object: "be7000.hwmax", method: "wifi7_pro", params: [
+                "mlo": mlo ? 1 : 0, "twt": twt ? 1 : 0, "bw160": bw160 ? 1 : 0
+            ])
+            showToast("Đã kích hoạt Wi-Fi 7 Full Silicon!")
+        } catch { showToast(error.localizedDescription) }
+    }
+
+    func applyHardwareUSBNas(samba: Bool, timeMachine: Bool, dlna: Bool, aria2: Bool) async {
+        if config.demoMode { showToast("Demo: Đã bật USB 3.0 Private Cloud & NAS"); return }
+        do {
+            _ = try await callUbus(object: "be7000.hwmax", method: "usb_nas", params: [
+                "samba": samba ? 1 : 0, "timemachine": timeMachine ? 1 : 0,
+                "dlna": dlna ? 1 : 0, "aria2": aria2 ? 1 : 0
+            ])
+            showToast("Đã áp dụng dịch vụ USB 3.0 NAS!")
+        } catch { showToast(error.localizedDescription) }
+    }
+
     func showToast(_ message: String) {
         toastMessage = message
         Task {

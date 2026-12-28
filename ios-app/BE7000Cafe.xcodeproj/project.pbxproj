@@ -37,6 +37,7 @@
 		B10000280000000000000001 /* AdBlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000280000000000000001 /* AdBlockView.swift */; };
 		B10000290000000000000001 /* TetDecorationOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000290000000000000001 /* TetDecorationOverlay.swift */; };
 		B10000300000000000000001 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000300000000000000001 /* QRScannerView.swift */; };
+		B10000310000000000000001 /* HardwareMaxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000310000000000000001 /* HardwareMaxView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -71,6 +72,7 @@
 		F10000280000000000000001 /* AdBlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Views/AdBlockView.swift; sourceTree = "<group>"; };
 		F10000290000000000000001 /* TetDecorationOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Theme/TetDecorationOverlay.swift; sourceTree = "<group>"; };
 		F10000300000000000000001 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Views/QRScannerView.swift; sourceTree = "<group>"; };
+		F10000310000000000000001 /* HardwareMaxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Views/HardwareMaxView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +119,7 @@
 				F10000280000000000000001 /* AdBlockView.swift */,
 				F10000290000000000000001 /* TetDecorationOverlay.swift */,
 				F10000300000000000000001 /* QRScannerView.swift */,
+				F10000310000000000000001 /* HardwareMaxView.swift */,
 				G10000020000000000000001 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -229,6 +232,7 @@
 				B10000280000000000000001 /* AdBlockView.swift in Sources */,
 				B10000290000000000000001 /* TetDecorationOverlay.swift in Sources */,
 				B10000300000000000000001 /* QRScannerView.swift in Sources */,
+				B10000310000000000000001 /* HardwareMaxView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

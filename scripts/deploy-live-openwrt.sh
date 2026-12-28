@@ -79,6 +79,7 @@ scp -O \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-agent" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-nfc" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-adblock" \
+  "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-hwmax" \
   "${TARGET}:/usr/bin/"
 
 scp -O \
@@ -94,6 +95,7 @@ scp -O \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.agent" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.nfc" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.adblock" \
+  "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.hwmax" \
   "${TARGET}:/usr/libexec/rpcd/"
 
 scp -O \
@@ -103,7 +105,7 @@ scp -O \
 
 echo "[4/5] Phân quyền, cài gói Tiếng Việt (nếu có mạng) và áp dụng màu Cafe Sữa cho Argon..."
 ssh "${TARGET}" '
-  chmod +x /usr/bin/be7000-ota /usr/bin/be7000-wifi-users /usr/bin/be7000-turbo /usr/bin/be7000-sync /usr/bin/be7000-bandmode /usr/bin/be7000-mesh /usr/bin/be7000-iptv /usr/bin/be7000-quicksetup /usr/bin/be7000-remote /usr/bin/be7000-agent /usr/bin/be7000-nfc /usr/bin/be7000-adblock /usr/libexec/rpcd/be7000.ota /usr/libexec/rpcd/be7000.wifiuser /usr/libexec/rpcd/be7000.turbo /usr/libexec/rpcd/be7000.sync /usr/libexec/rpcd/be7000.bandmode /usr/libexec/rpcd/be7000.mesh /usr/libexec/rpcd/be7000.iptv /usr/libexec/rpcd/be7000.setup /usr/libexec/rpcd/be7000.remote /usr/libexec/rpcd/be7000.agent /usr/libexec/rpcd/be7000.nfc /usr/libexec/rpcd/be7000.adblock /etc/init.d/be7000-turbo /etc/init.d/be7000-agent
+  chmod +x /usr/bin/be7000-ota /usr/bin/be7000-wifi-users /usr/bin/be7000-turbo /usr/bin/be7000-sync /usr/bin/be7000-bandmode /usr/bin/be7000-mesh /usr/bin/be7000-iptv /usr/bin/be7000-quicksetup /usr/bin/be7000-remote /usr/bin/be7000-agent /usr/bin/be7000-nfc /usr/bin/be7000-adblock /usr/bin/be7000-hwmax /usr/libexec/rpcd/be7000.ota /usr/libexec/rpcd/be7000.wifiuser /usr/libexec/rpcd/be7000.turbo /usr/libexec/rpcd/be7000.sync /usr/libexec/rpcd/be7000.bandmode /usr/libexec/rpcd/be7000.mesh /usr/libexec/rpcd/be7000.iptv /usr/libexec/rpcd/be7000.setup /usr/libexec/rpcd/be7000.remote /usr/libexec/rpcd/be7000.agent /usr/libexec/rpcd/be7000.nfc /usr/libexec/rpcd/be7000.adblock /usr/libexec/rpcd/be7000.hwmax /etc/init.d/be7000-turbo /etc/init.d/be7000-agent
   /etc/init.d/be7000-turbo enable >/dev/null 2>&1 || true
   /etc/init.d/be7000-agent enable >/dev/null 2>&1 || true
   /etc/init.d/be7000-agent restart >/dev/null 2>&1 || true

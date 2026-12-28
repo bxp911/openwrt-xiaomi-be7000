@@ -1,11 +1,11 @@
 {
-  "ota_hub_version": "2.4.0",
+  "ota_hub_version": "2.5.0",
   "updated_at": "2026-12-28",
-  "web_version": "2.4.0",
-  "router_hotpatch_version": "2.4.0",
-  "ios_hotconfig_version": "2.4.0",
-  "notes_vi": "Nâng cấp Bộ lọc & Chặn Quảng Cáo Cao Cấp chuyên biệt TikTok (Pangle/Telemetry), Facebook/Meta (Audience Network/Pixel), Chặn QUIC 443 & Tên miền tùy chỉnh.",
-  "notes_en": "Upgraded Premium Ad-Blocking Engine with dedicated TikTok/Pangle, Facebook/Meta Audience Network, QUIC UDP 443 Anti-Bypass & Custom Domain rules.",
+  "web_version": "2.5.0",
+  "router_hotpatch_version": "2.5.0",
+  "ios_hotconfig_version": "2.5.0",
+  "notes_vi": "Mở khóa tối đa phần cứng Xiaomi BE7000 (IPQ9554 1.5GHz, 4×2.5G Dual-WAN/LACP 5G/Gaming Port, Wi-Fi 7 4K-QAM/MLO/160MHz, USB 3.0 NAS + Time Machine + DLNA + Aria2) & Quét QR Setup nhanh.",
+  "notes_en": "BE7000 Full Hardware Unleashed (IPQ9554 1.5GHz, 4x2.5G Dual-WAN/LACP/Gaming Port, Wi-Fi 7 4K-QAM/MLO/160MHz, USB 3.0 Private Cloud) & QR Quick Setup.",
   "adblock_lists_count": 12,
   "iptv_presets": {
     "viettel_vlan": "2501",

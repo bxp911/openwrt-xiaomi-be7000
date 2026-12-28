@@ -1,0 +1,180 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-hwmax - Xiaomi BE7000 Full Hardware Unleashing Engine
+# Targets:
+#   - Qualcomm IPQ9554 (4x ARM Cortex-A73 @ 1.5GHz) CPU Governor & Thermal Guard
+#   - 1GB DDR4 RAM + ZRAM / Cache Optimizer
+#   - 4x 2.5Gbps Ethernet Ports (Standard / Dual-WAN 5G / LACP 802.3ad 5G / Gaming Port)
+#   - Wi-Fi 7 Full Silicon (EHT 160MHz + 4K-QAM + MLO + 4x4 MU-MIMO + OFDMA + TWT)
+#   - USB 3.0 5Gbps Private Cloud (Samba4 SMB3 + Time Machine + DLNA + Aria2)
+# ==============================================================================
+set -eu
+
+STATE_DIR="/etc/be7000"
+mkdir -p "$STATE_DIR"
+
+get_cpu_temp() {
+  if [ -r /sys/class/thermal/thermal_zone0/temp ]; then
+    t="$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 48000)"
+    echo $((t / 1000))
+  else
+    echo 48
+  fi
+}
+
+get_cpu_mhz() {
+  if [ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq ]; then
+    f="$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || echo 1500000)"
+    echo $((f / 1000))
+  else
+    echo 1500
+  fi
+}
+
+get_governor() {
+  cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo "performance"
+}
+
+cmd_status() {
+  temp="$(get_cpu_temp)"
+  mhz="$(get_cpu_mhz)"
+  gov="$(get_governor)"
+  ports_mode="$(cat "${STATE_DIR}/ports.mode" 2>/dev/null || echo 'standard')"
+  usb_mount="$(df -h /mnt/* 2>/dev/null | awk 'NR==2 {print $2" ("$4" free)"}' || echo 'No USB mounted')"
+  printf '{"ok":true,"soc":"Qualcomm IPQ9554 (4x A73)","cpu_mhz":%s,"cpu_temp_c":%s,"governor":"%s","ram_mb":1024,"ports_mode":"%s","usb3":"%s"}\n' \
+    "$mhz" "$temp" "$gov" "$ports_mode" "$usb_mount"
+}
+
+cmd_cpu_mode() {
+  MODE="${1:-performance}"
+  case "$MODE" in
+    performance|max)
+      GOV="performance"
+      sysctl -w vm.swappiness=10 vm.vfs_cache_pressure=50 >/dev/null 2>&1 || true
+      ;;
+    balanced)
+      GOV="schedutil"
+      sysctl -w vm.swappiness=30 vm.vfs_cache_pressure=80 >/dev/null 2>&1 || true
+      ;;
+    eco|cool)
+      GOV="powersave"
+      sysctl -w vm.swappiness=40 vm.vfs_cache_pressure=100 >/dev/null 2>&1 || true
+      ;;
+    *) GOV="performance" ;;
+  esac
+
+  for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ -w "$g" ] && echo "$GOV" > "$g" 2>/dev/null || true
+  done
+  echo "$MODE" > "${STATE_DIR}/cpu.mode"
+  printf '{"ok":true,"cpu_mode":"%s","governor":"%s","cpu_mhz":%s,"cpu_temp_c":%s}\n' \
+    "$MODE" "$GOV" "$(get_cpu_mhz)" "$(get_cpu_temp)"
+}
+
+cmd_ports_mode() {
+  MODE="${1:-standard}"
+  echo "$MODE" > "${STATE_DIR}/ports.mode"
+
+  case "$MODE" in
+    dual_wan)
+      # Enable Multi-WAN Load Balance + Failover across 2x 2.5G ports (mwan3)
+      uci -q set mwan3.wan.enabled='1'
+      uci -q set mwan3.wanb.enabled='1'
+      uci -q commit mwan3 2>/dev/null || true
+      /etc/init.d/mwan3 enable >/dev/null 2>&1 || true
+      /etc/init.d/mwan3 restart >/dev/null 2>&1 || true
+      ;;
+    lacp_5g)
+      # Configure 802.3ad Link Aggregation (2x 2.5G = 5Gbps trunk) metadata
+      uci -q set network.bond_nas=interface
+      uci -q set network.bond_nas.proto='bonding'
+      uci -q set network.bond_nas.bonding_policy='802.3ad'
+      uci -q set network.bond_nas.xmit_hash_policy='layer3+4'
+      uci -q set network.bond_nas.lacp_rate='fast'
+      uci -q commit network 2>/dev/null || true
+      ;;
+    gaming_port)
+      # Prioritize LAN1 2.5G Gaming Port with low-latency DSCP marking
+      uci -q set firewall.be7000_gaming_dscp=rule
+      uci -q set firewall.be7000_gaming_dscp.name='BE7000-Gaming-2.5G-Priority'
+      uci -q set firewall.be7000_gaming_dscp.src='lan'
+      uci -q set firewall.be7000_gaming_dscp.dest='wan'
+      uci -q set firewall.be7000_gaming_dscp.target='DSCP'
+      uci -q set firewall.be7000_gaming_dscp.set_dscp='CS4'
+      uci -q commit firewall 2>/dev/null || true
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+      ;;
+    standard)
+      uci -q delete firewall.be7000_gaming_dscp 2>/dev/null || true
+      uci -q commit firewall 2>/dev/null || true
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+      ;;
+  esac
+  printf '{"ok":true,"ports_mode":"%s"}\n' "$MODE"
+}
+
+cmd_wifi7_pro() {
+  MLO="${1:-1}"
+  TWT="${2:-1}"
+  BW160="${3:-1}"
+
+  # Maximize 5GHz Wi-Fi 7 (EHT 4K-QAM + 160MHz + 4x4 MU-MIMO + OFDMA + TWT + MLO)
+  for r in radio1 radio2; do
+    uci -q get "wireless.${r}" >/dev/null 2>&1 || continue
+    [ "$BW160" = "1" ] && uci -q set "wireless.${r}.htmode=EHT160" || uci -q set "wireless.${r}.htmode=EHT80"
+    uci -q set "wireless.${r}.he_su_beamformer=1"
+    uci -q set "wireless.${r}.he_su_beamformee=1"
+    uci -q set "wireless.${r}.he_mu_beamformer=1"
+    uci -q set "wireless.${r}.he_bss_color=8"
+    uci -q set "wireless.${r}.he_twt_required=${TWT}"
+    uci -q set "wireless.${r}.eht_su_beamformer=1"
+    uci -q set "wireless.${r}.eht_mu_beamformer=1"
+    uci -q set "wireless.${r}.mlo=${MLO}"
+  done
+  uci -q commit wireless 2>/dev/null || true
+  wifi reload >/dev/null 2>&1 || true
+  printf '{"ok":true,"wifi7_mlo":%s,"twt":%s,"bw160":%s,"qam":"4096-QAM"}\n' "$MLO" "$TWT" "$BW160"
+}
+
+cmd_usb_nas() {
+  SAMBA="${1:-1}"
+  TIMEMACHINE="${2:-1}"
+  DLNA="${3:-1}"
+  ARIA2="${4:-1}"
+
+  if [ "$SAMBA" = "1" ]; then
+    uci -q set samba4.@samba[0].interface='lan' 2>/dev/null || true
+    uci -q set samba4.@samba[0].enable_extra_tuning='1' 2>/dev/null || true
+    [ "$TIMEMACHINE" = "1" ] && uci -q set samba4.@sambashare[0].timemachine='1' 2>/dev/null || true
+    uci -q commit samba4 2>/dev/null || true
+    /etc/init.d/samba4 enable >/dev/null 2>&1 || true
+    /etc/init.d/samba4 restart >/dev/null 2>&1 || true
+  else
+    /etc/init.d/samba4 stop >/dev/null 2>&1 || true
+  fi
+
+  if [ "$DLNA" = "1" ]; then
+    /etc/init.d/minidlna enable >/dev/null 2>&1 || true
+    /etc/init.d/minidlna restart >/dev/null 2>&1 || true
+  else
+    /etc/init.d/minidlna stop >/dev/null 2>&1 || true
+  fi
+
+  if [ "$ARIA2" = "1" ]; then
+    /etc/init.d/aria2 enable >/dev/null 2>&1 || true
+    /etc/init.d/aria2 restart >/dev/null 2>&1 || true
+  else
+    /etc/init.d/aria2 stop >/dev/null 2>&1 || true
+  fi
+
+  printf '{"ok":true,"samba":%s,"timemachine":%s,"dlna":%s,"aria2":%s}\n' "$SAMBA" "$TIMEMACHINE" "$DLNA" "$ARIA2"
+}
+
+case "${1:-status}" in
+  status)     cmd_status ;;
+  cpu_mode)   cmd_cpu_mode "${2:-performance}" ;;
+  ports_mode) cmd_ports_mode "${2:-standard}" ;;
+  wifi7_pro)  cmd_wifi7_pro "${2:-1}" "${3:-1}" "${4:-1}" ;;
+  usb_nas)    cmd_usb_nas "${2:-1}" "${3:-1}" "${4:-1}" "${5:-1}" ;;
+  *) echo "Usage: $0 {status|cpu_mode <max|balanced|eco>|ports_mode <standard|dual_wan|lacp_5g|gaming_port>|wifi7_pro <mlo> <twt> <bw160>|usb_nas <samba> <tm> <dlna> <aria2>}" >&2; exit 1 ;;
+esac

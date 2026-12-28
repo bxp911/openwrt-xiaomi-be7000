@@ -186,6 +186,21 @@
           </div>
           <div id="benchOut" class="metric hidden"></div>
         </div>
+
+        <div class="card">
+          <h2>Khai Thác Tối Đa Phần Cứng Xiaomi BE7000 (IPQ9554 • 4×2.5G • Wi-Fi 7 • USB 3.0)</h2>
+          <p class="sub">Mở khóa toàn bộ sức mạnh 4 nhân Cortex-A73 1.5GHz, 1GB DDR4, 4 cổng 2.5Gbps (Dual-WAN 5G / LACP 5G NAS / Gaming Port), Wi-Fi 7 4K-QAM/160MHz/MLO & USB 3.0 Private Cloud.</p>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn" onclick="callAction('be7000.hwmax','cpu_mode',{mode:'performance'},'Đã mở khóa CPU IPQ9554 Max 1.5GHz + Tối ưu 1GB DDR4')">CPU Max 1.5GHz</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','ports_mode',{mode:'dual_wan'},'Đã bật Dual-WAN 2×2.5G (Cộng gộp 5Gbps + Failover)')">Dual-WAN 5Gbps</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','ports_mode',{mode:'lacp_5g'},'Đã bật LACP 802.3ad 2×2.5G = 5Gbps NAS')">LACP 5Gbps NAS</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','ports_mode',{mode:'gaming_port'},'Đã bật Cổng LAN1 2.5G Chuyên Game (DSCP CS4)')">Cổng Game 2.5G</button>
+          </div>
+          <div class="row">
+            <button class="btn" onclick="callAction('be7000.hwmax','wifi7_pro',{mlo:1,twt:1,bw160:1},'Đã mở khóa Full Wi-Fi 7 (4096-QAM • 160MHz • MLO • TWT)')">Full Wi-Fi 7 (MLO+160MHz)</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','usb_nas',{samba:1,timemachine:1,dlna:1,aria2:1},'Đã bật USB 3.0 Private Cloud (Samba4 + Time Machine + DLNA + Aria2)')">USB 3.0 NAS + Time Machine</button>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 4: DEVICES & IPTV -->

@@ -146,6 +146,35 @@ struct DashboardView: View {
                             )
                         }
 
+                        // BE7000 Full Hardware Unleashing Card
+                        NavigationLink {
+                            HardwareMaxView(isDarkMode: $isDarkMode)
+                        } label: {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    Circle()
+                                        .fill(CafeTheme.heroGradient)
+                                        .frame(width: 44, height: 44)
+                                    Image(systemName: "cpu.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(Color(hex: 0xFFF8F0))
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(l10n.t("Khai thác tối đa Phần cứng BE7000", "BE7000 Full Hardware Max"))
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                    Text(l10n.t("IPQ9554 1.5GHz • 4×2.5G Dual-WAN/LACP • Wi-Fi 7 MLO • USB 3.0 NAS", "IPQ9554 1.5GHz • 4×2.5G Dual-WAN/LACP • Wi-Fi 7 MLO • USB 3.0 NAS"))
+                                        .font(.caption)
+                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                            }
+                            .cafeCard(isDark: isDarkMode)
+                        }
+
                         // TurboNet Maximum Acceleration Shortcut Card
                         NavigationLink {
                             TurboBoostView(isDarkMode: $isDarkMode)
