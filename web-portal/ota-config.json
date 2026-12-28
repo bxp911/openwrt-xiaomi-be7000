@@ -1,11 +1,11 @@
 {
-  "ota_hub_version": "3.2.0",
+  "ota_hub_version": "3.4.0",
   "updated_at": "2026-12-28",
-  "web_version": "3.2.0",
-  "router_hotpatch_version": "3.2.0",
-  "ios_hotconfig_version": "3.2.0",
-  "notes_vi": "Mở Port WAN truy cập router từ xa (HTTPS :8443, SSH :2222, WireGuard :51820/udp) kèm lá chắn BanIP & tự nhận diện IP Public.",
-  "notes_en": "WAN Remote Access Port Opening (HTTPS :8443, SSH :2222, WireGuard :51820/udp) with BanIP shield & auto public IP detection.",
+  "web_version": "3.4.0",
+  "router_hotpatch_version": "3.4.0",
+  "ios_hotconfig_version": "3.4.0",
+  "notes_vi": "Thêm Trang Chào Wi-Fi Quán Cafe (Captive Portal Banner + Video MP4/Canvas + Đếm ngược + Đăng nhập Miễn phí/VIP) & App macOS Native.",
+  "notes_en": "Added Coffee Shop Wi-Fi Captive Portal (Promo Banner + Auto-Play Video + Countdown + Free/VIP Login) & Native macOS App.",
   "adblock_lists_count": 12,
   "iptv_presets": {
     "viettel_vlan": "2501",

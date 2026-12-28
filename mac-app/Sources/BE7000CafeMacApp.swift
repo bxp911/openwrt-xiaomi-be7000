@@ -85,6 +85,10 @@ struct MacRootView: View {
     @State private var upMbps = 30
     @State private var maxDev = 3
 
+    @State private var portalShop = "BE7000 Cafe & Tea"
+    @State private var portalVideo = ""
+    @State private var portalSec = 5
+
     @State private var abTikTok = true
     @State private var abFacebook = true
     @State private var abQuic = true
@@ -341,6 +345,35 @@ struct MacRootView: View {
                         Button("Xóa", role: .destructive) { Task { await client.deleteWifiUser(u.username) } }.buttonStyle(.bordered)
                     }
                     .padding(.vertical, 3)
+                }
+            }
+
+            cardBox(title: "Trang Chào Wi-Fi Quán Cafe (Banner & Video Captive Portal)") {
+                HStack(spacing: 10) {
+                    TextField("Tên quán Cafe", text: $portalShop).textFieldStyle(.roundedBorder)
+                    TextField("Link Video MP4 (để trống = Video Cafe Sữa)", text: $portalVideo).textFieldStyle(.roundedBorder)
+                    Stepper("Xem \(portalSec)s", value: $portalSec, in: 0...30)
+                }
+                HStack(spacing: 10) {
+                    Button("Bật Trang Chào Quán Cafe") {
+                        Task {
+                            await client.runAction(object: "be7000.portal", method: "apply", params: [
+                                "enabled": 1, "shop_name": portalShop, "banner_title": "Chào mừng đến với \(portalShop)",
+                                "banner_subtitle": "Wi-Fi 7 Miễn phí tốc độ cao • Chúc Quý khách ngon miệng!",
+                                "video_url": portalVideo, "banner_image_url": "", "countdown_sec": portalSec,
+                                "require_login": 0, "free_down_mbps": 20, "free_up_mbps": 10,
+                                "redirect_url": "https://be7000-cafe-web.vercel.app"
+                            ], okMessage: "Đã bật Trang Chào Wi-Fi Quán Cafe (\(portalShop))!")
+                        }
+                    }.buttonStyle(.borderedProminent).tint(latte)
+                    Button("Xem trước Banner & Video") {
+                        if let u = URL(string: "https://be7000-cafe-web.vercel.app/portal") {
+                            NSWorkspace.shared.open(u)
+                        }
+                    }.buttonStyle(.bordered)
+                    Button("Tắt Trang Chào") {
+                        Task { await client.runAction(object: "be7000.portal", method: "apply", params: ["enabled": 0], okMessage: "Đã tắt Trang Chào Wi-Fi") }
+                    }.buttonStyle(.bordered)
                 }
             }
         }

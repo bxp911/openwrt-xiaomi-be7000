@@ -1,0 +1,86 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-portal - Coffee Shop Wi-Fi Captive Portal (Banner + Video)
+# Manages OpenNDS / uhttpd Splash Page at /www/portal/index.html + portal.json
+# Supports:
+#   - Custom Shop Name, Promo Banner Image, Auto-Play Muted Promo Video (MP4)
+#   - Watch-to-Connect Countdown (0-15s)
+#   - Free Guest Wi-Fi with Bandwidth Limit (tc/OpenNDS) OR User/Voucher Login
+#   - Post-login Redirect URL (Menu / Fanpage / Website)
+# ==============================================================================
+set -eu
+
+PORTAL_DIR="/www/portal"
+CFG_JSON="${PORTAL_DIR}/portal-config.json"
+STATE_FILE="/etc/be7000/portal.enabled"
+
+mkdir -p "$PORTAL_DIR" /etc/be7000
+
+cmd_status() {
+  en="$(cat "$STATE_FILE" 2>/dev/null || echo '1')"
+  if [ -f "$CFG_JSON" ]; then
+    cat "$CFG_JSON"
+  else
+    printf '{"ok":true,"enabled":%s,"shop_name":"BE7000 Cafe & Tea","banner_title":"Chào mừng đến với BE7000 Cafe","banner_subtitle":"Wi-Fi 7 Tốc độ cao miễn phí • Chúc Quý khách ngon miệng!","video_url":"","banner_image_url":"","countdown_sec":5,"require_login":0,"free_down_mbps":20,"free_up_mbps":10,"redirect_url":"https://be7000-cafe-web.vercel.app"}\n' "$en"
+  fi
+}
+
+cmd_apply() {
+  ENABLED="${1:-1}"
+  SHOP="${2:-BE7000 Cafe & Tea}"
+  TITLE="${3:-Chào mừng đến với BE7000 Cafe}"
+  SUB="${4:-Wi-Fi 7 Tốc độ cao miễn phí • Chúc Quý khách ngon miệng!}"
+  VIDEO_URL="${5:-}"
+  BANNER_URL="${6:-}"
+  COUNTDOWN="${7:-5}"
+  REQ_LOGIN="${8:-0}"
+  DOWN="${9:-20}"
+  UP="${10:-10}"
+  REDIRECT="${11:-https://be7000-cafe-web.vercel.app}"
+
+  echo "$ENABLED" > "$STATE_FILE"
+
+  cat > "$CFG_JSON" <<EOF
+{
+  "ok": true,
+  "enabled": ${ENABLED},
+  "shop_name": "${SHOP}",
+  "banner_title": "${TITLE}",
+  "banner_subtitle": "${SUB}",
+  "video_url": "${VIDEO_URL}",
+  "banner_image_url": "${BANNER_URL}",
+  "countdown_sec": ${COUNTDOWN},
+  "require_login": ${REQ_LOGIN},
+  "free_down_mbps": ${DOWN},
+  "free_up_mbps": ${UP},
+  "redirect_url": "${REDIRECT}"
+}
+EOF
+
+  # Configure OpenNDS Captive Portal if installed on OpenWrt
+  if [ -f /etc/config/opennds ]; then
+    uci -q set opennds.@opennds[0].enabled="${ENABLED}"
+    uci -q set opennds.@opennds[0].gatewayname="${SHOP}"
+    uci -q set opennds.@opennds[0].gatewayinterface='br-lan'
+    uci -q set opennds.@opennds[0].webroot='/www/portal'
+    uci -q set opennds.@opennds[0].splashpage='index.html'
+    uci -q set opennds.@opennds[0].download_rate="$((DOWN * 1000))"
+    uci -q set opennds.@opennds[0].upload_rate="$((UP * 1000))"
+    uci -q set opennds.@opennds[0].sessiontimeout='180'
+    uci -q commit opennds
+    if [ "$ENABLED" = "1" ]; then
+      /etc/init.d/opennds enable >/dev/null 2>&1 || true
+      /etc/init.d/opennds restart >/dev/null 2>&1 || true
+    else
+      /etc/init.d/opennds stop >/dev/null 2>&1 || true
+    fi
+  fi
+
+  cat "$CFG_JSON"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  apply)  cmd_apply "${2:-1}" "${3:-BE7000 Cafe & Tea}" "${4:-Chào mừng đến với BE7000 Cafe}" "${5:-Wi-Fi 7 Miễn phí tốc độ cao}" "${6:-}" "${7:-}" "${8:-5}" "${9:-0}" "${10:-20}" "${11:-10}" "${12:-https://be7000-cafe-web.vercel.app}" ;;
+  *) echo "Usage: $0 {status|apply <enabled> <shop> <title> <sub> <video_url> <banner_url> <countdown> <req_login> <down> <up> <redirect>}" >&2; exit 1 ;;
+esac

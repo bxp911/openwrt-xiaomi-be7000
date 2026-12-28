@@ -1,0 +1,34 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.portal - ubus RPC backend for Wi-Fi Captive Portal
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"status":{},"apply":{"enabled":1,"shop_name":"str","banner_title":"str","banner_subtitle":"str","video_url":"str","banner_image_url":"str","countdown_sec":5,"require_login":0,"free_down_mbps":20,"free_up_mbps":10,"redirect_url":"str"}}'
+    ;;
+  call)
+    case "$2" in
+      status)
+        /usr/bin/be7000-portal status
+        ;;
+      apply)
+        read -r input
+        get_s() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+        get_n() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p"; }
+        /usr/bin/be7000-portal apply \
+          "$(get_n enabled)" \
+          "$(get_s shop_name)" \
+          "$(get_s banner_title)" \
+          "$(get_s banner_subtitle)" \
+          "$(get_s video_url)" \
+          "$(get_s banner_image_url)" \
+          "$(get_n countdown_sec)" \
+          "$(get_n require_login)" \
+          "$(get_n free_down_mbps)" \
+          "$(get_n free_up_mbps)" \
+          "$(get_s redirect_url)"
+        ;;
+    esac
+    ;;
+esac

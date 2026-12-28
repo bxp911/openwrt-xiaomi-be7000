@@ -313,6 +313,29 @@ async function deleteWifiUser(username) {
   renderWifiUsers();
 }
 
+async function applyCafePortal(enabled) {
+  const shop_name = document.getElementById('cpShop')?.value.trim() || 'BE7000 Cafe & Tea';
+  const banner_title = document.getElementById('cpTitle')?.value.trim() || 'Chào mừng đến với BE7000 Cafe';
+  const video_url = document.getElementById('cpVideo')?.value.trim() || '';
+  const banner_image_url = document.getElementById('cpBanner')?.value.trim() || '';
+  const countdown_sec = parseInt(document.getElementById('cpSec')?.value || '5', 10) || 5;
+  await callAction('be7000.portal', 'apply', {
+    enabled, shop_name, banner_title,
+    banner_subtitle: 'Wi-Fi 7 Tốc độ cao miễn phí • Chúc Quý khách ngon miệng!',
+    video_url, banner_image_url, countdown_sec, require_login: 0,
+    free_down_mbps: 20, free_up_mbps: 10, redirect_url: 'https://be7000-cafe-web.vercel.app'
+  }, enabled ? `Đã bật Trang Chào Wi-Fi Quán Cafe (${shop_name})` : 'Đã tắt Trang Chào Wi-Fi');
+}
+
+function previewCafePortal() {
+  const shop = encodeURIComponent(document.getElementById('cpShop')?.value.trim() || 'BE7000 Cafe & Tea');
+  const title = encodeURIComponent(document.getElementById('cpTitle')?.value.trim() || 'Chào mừng đến với BE7000 Cafe');
+  const video = encodeURIComponent(document.getElementById('cpVideo')?.value.trim() || '');
+  const banner = encodeURIComponent(document.getElementById('cpBanner')?.value.trim() || '');
+  const sec = encodeURIComponent(document.getElementById('cpSec')?.value || '5');
+  window.open(`/portal?shop=${shop}&title=${title}&video=${video}&banner=${banner}&sec=${sec}`, '_blank');
+}
+
 function renderDevices() {
   const q = (document.getElementById('devSearch').value || '').toLowerCase();
   const filtered = state.devices.filter(d =>

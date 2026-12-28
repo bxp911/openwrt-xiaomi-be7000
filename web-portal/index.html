@@ -163,6 +163,38 @@
         </div>
 
         <div class="card">
+          <h2>Trang Chào Wi-Fi Quán Cafe (Banner & Video Captive Portal)</h2>
+          <p class="sub">Khi khách kết nối vào Wi-Fi sẽ tự bật trang chào kèm Banner thương hiệu, Video giới thiệu quán (MP4 hoặc hiệu ứng Cafe Sữa), đếm ngược xem quảng cáo & nút Kết nối Wi-Fi Miễn phí / VIP.</p>
+          <div class="grid" style="margin-bottom:8px;">
+            <div>
+              <label class="field" for="cpShop">Tên quán / Thương hiệu</label>
+              <input id="cpShop" value="BE7000 Cafe & Tea" />
+            </div>
+            <div>
+              <label class="field" for="cpTitle">Tiêu đề Banner chào mừng</label>
+              <input id="cpTitle" value="Chào mừng đến với BE7000 Cafe" />
+            </div>
+            <div>
+              <label class="field" for="cpVideo">Link Video MP4 (để trống = Video Cafe Sữa sẵn)</label>
+              <input id="cpVideo" placeholder="https://.../promo.mp4 hoặc /portal/promo.mp4" />
+            </div>
+            <div>
+              <label class="field" for="cpBanner">Link ảnh Banner nền (tùy chọn)</label>
+              <input id="cpBanner" placeholder="https://.../banner.jpg" />
+            </div>
+            <div>
+              <label class="field" for="cpSec">Đếm ngược xem Video (giây)</label>
+              <input id="cpSec" type="number" min="0" max="30" value="5" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" onclick="applyCafePortal(1)">Bật Trang Chào Quán Cafe</button>
+            <button class="btn btn-outline" onclick="previewCafePortal()">Xem trước Banner & Video</button>
+            <button class="btn btn-outline" onclick="applyCafePortal(0)">Tắt Trang Chào</button>
+          </div>
+        </div>
+
+        <div class="card">
           <h2>Universal Mesh Đa Hãng (Mọi Firmware)</h2>
           <p class="sub">Hỗ trợ Mesh có dây 802.11k/v/r + DAWN với mọi hãng (Asus, TP-Link, Huawei, Xiaomi) hoặc cầu nối không dây WDS/Relayd.</p>
           <div class="row">

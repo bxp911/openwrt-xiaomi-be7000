@@ -38,7 +38,7 @@ ssh "${TARGET}" '
 '
 
 echo "[3/5] Đẩy giao diện Cafe Sữa, plugin song ngữ EN/VI và dịch vụ OTA/Wi-Fi User..."
-ssh "${TARGET}" 'mkdir -p /www/luci-static/resources/view/bilingual /www/remote /usr/share/luci/menu.d /usr/share/rpcd/acl.d /usr/libexec/rpcd /usr/bin /etc/config'
+ssh "${TARGET}" 'mkdir -p /www/luci-static/resources/view/bilingual /www/remote /www/portal /usr/share/luci/menu.d /usr/share/rpcd/acl.d /usr/libexec/rpcd /usr/bin /etc/config'
 
 scp -O \
   "${PROJECT_DIR}/files/www/luci-static/resources/cafe-sua.css" \
@@ -53,6 +53,11 @@ scp -O \
   "${PROJECT_DIR}/files/www/remote/manifest.json" \
   "${PROJECT_DIR}/files/www/remote/logo.svg" \
   "${TARGET}:/www/remote/"
+
+scp -O \
+  "${PROJECT_DIR}/files/www/portal/index.html" \
+  "${PROJECT_DIR}/files/www/portal/logo.svg" \
+  "${TARGET}:/www/portal/"
 
 scp -O \
   "${PROJECT_DIR}/package/luci-app-bilingual/htdocs/luci-static/resources/view/bilingual/main.js" \
@@ -80,6 +85,7 @@ scp -O \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-nfc" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-adblock" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-hwmax" \
+  "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/bin/be7000-portal" \
   "${TARGET}:/usr/bin/"
 
 scp -O \
@@ -96,6 +102,7 @@ scp -O \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.nfc" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.adblock" \
   "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.hwmax" \
+  "${PROJECT_DIR}/package/luci-app-bilingual/root/usr/libexec/rpcd/be7000.portal" \
   "${TARGET}:/usr/libexec/rpcd/"
 
 scp -O \
@@ -105,7 +112,7 @@ scp -O \
 
 echo "[4/5] Phân quyền, cài gói Tiếng Việt (nếu có mạng) và áp dụng màu Cafe Sữa cho Argon..."
 ssh "${TARGET}" '
-  chmod +x /usr/bin/be7000-ota /usr/bin/be7000-wifi-users /usr/bin/be7000-turbo /usr/bin/be7000-sync /usr/bin/be7000-bandmode /usr/bin/be7000-mesh /usr/bin/be7000-iptv /usr/bin/be7000-quicksetup /usr/bin/be7000-remote /usr/bin/be7000-agent /usr/bin/be7000-nfc /usr/bin/be7000-adblock /usr/bin/be7000-hwmax /usr/libexec/rpcd/be7000.ota /usr/libexec/rpcd/be7000.wifiuser /usr/libexec/rpcd/be7000.turbo /usr/libexec/rpcd/be7000.sync /usr/libexec/rpcd/be7000.bandmode /usr/libexec/rpcd/be7000.mesh /usr/libexec/rpcd/be7000.iptv /usr/libexec/rpcd/be7000.setup /usr/libexec/rpcd/be7000.remote /usr/libexec/rpcd/be7000.agent /usr/libexec/rpcd/be7000.nfc /usr/libexec/rpcd/be7000.adblock /usr/libexec/rpcd/be7000.hwmax /etc/init.d/be7000-turbo /etc/init.d/be7000-agent
+  chmod +x /usr/bin/be7000-ota /usr/bin/be7000-wifi-users /usr/bin/be7000-turbo /usr/bin/be7000-sync /usr/bin/be7000-bandmode /usr/bin/be7000-mesh /usr/bin/be7000-iptv /usr/bin/be7000-quicksetup /usr/bin/be7000-remote /usr/bin/be7000-agent /usr/bin/be7000-nfc /usr/bin/be7000-adblock /usr/bin/be7000-hwmax /usr/bin/be7000-portal /usr/libexec/rpcd/be7000.ota /usr/libexec/rpcd/be7000.wifiuser /usr/libexec/rpcd/be7000.turbo /usr/libexec/rpcd/be7000.sync /usr/libexec/rpcd/be7000.bandmode /usr/libexec/rpcd/be7000.mesh /usr/libexec/rpcd/be7000.iptv /usr/libexec/rpcd/be7000.setup /usr/libexec/rpcd/be7000.remote /usr/libexec/rpcd/be7000.agent /usr/libexec/rpcd/be7000.nfc /usr/libexec/rpcd/be7000.adblock /usr/libexec/rpcd/be7000.hwmax /usr/libexec/rpcd/be7000.portal /etc/init.d/be7000-turbo /etc/init.d/be7000-agent
   /etc/init.d/be7000-turbo enable >/dev/null 2>&1 || true
   /etc/init.d/be7000-agent enable >/dev/null 2>&1 || true
   /etc/init.d/be7000-agent restart >/dev/null 2>&1 || true
