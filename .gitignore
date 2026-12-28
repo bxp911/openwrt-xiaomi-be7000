@@ -5,6 +5,8 @@ build/
 firmware_out/
 ios-app/build/
 ios-app/.build/
+mac-app/build/
+mac-app/.build/
 *.xcuserdata/
 *.xcworkspace/xcuserdata/
 DerivedData/
