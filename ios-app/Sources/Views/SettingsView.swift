@@ -3,7 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var client: OpenWrtClient
     @EnvironmentObject var l10n: LocalizationManager
+    @EnvironmentObject var networkMonitor: NetworkMonitor
     @AppStorage("tet_mode_enabled") private var isTetMode: Bool = true
+    @AppStorage("auto_open_quick_setup_on_wifi") private var autoOpenQuickSetupOnWifi: Bool = true
     @Binding var isDarkMode: Bool
 
     var body: some View {
@@ -38,6 +40,39 @@ struct SettingsView: View {
                                 .foregroundStyle(CafeTheme.primaryText(isDarkMode))
                             }
                             .tint(Color(hex: 0xC62828))
+
+                            Toggle(isOn: $autoOpenQuickSetupOnWifi) {
+                                Label(
+                                    l10n.t("Tự mở Setup Nhanh khi vào Wi-Fi", "Auto-Open Quick Setup on Wi-Fi"),
+                                    systemImage: "wifi.circle.fill"
+                                )
+                                .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                            }
+                            .tint(CafeTheme.latte)
+
+                            Button {
+                                Task {
+                                    await networkMonitor.rescanCurrentWifi()
+                                    client.handleWifiConnectedForQuickSetup(
+                                        gatewayIP: networkMonitor.detectedGatewayIP,
+                                        ssid: networkMonitor.detectedSSID,
+                                        wifiSessionID: networkMonitor.wifiSessionID,
+                                        autoOpenEnabled: true,
+                                        force: true
+                                    )
+                                }
+                            } label: {
+                                Label(
+                                    l10n.t("Nhận diện Wi-Fi & Mở Setup Nhanh ngay", "Detect Wi-Fi & Open Quick Setup Now"),
+                                    systemImage: "bolt.horizontal.circle.fill"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(CafeTheme.latte.opacity(0.14))
+                                .foregroundStyle(CafeTheme.latte)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
 
                             Divider()
 

@@ -8,6 +8,7 @@ struct BE7000CafeApp: App {
     @StateObject private var otaManager = OTAUpdateManager()
     @AppStorage("cafe_dark_mode") private var isDarkMode: Bool = false
     @AppStorage("tet_mode_enabled") private var isTetMode: Bool = true
+    @AppStorage("auto_open_quick_setup_on_wifi") private var autoOpenQuickSetupOnWifi: Bool = true
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -26,15 +27,46 @@ struct BE7000CafeApp: App {
                 .environmentObject(otaManager)
                 .preferredColorScheme(isDarkMode ? .dark : .light)
                 .tint(CafeTheme.latte)
+                .fullScreenCover(isPresented: $client.shouldOpenQuickSetup) {
+                    NavigationStack {
+                        QuickSetupView(
+                            isDarkMode: $isDarkMode,
+                            autoDetectedBanner: client.autoDetectedWifiBanner
+                        )
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button(l10n.t("Đóng", "Close")) {
+                                    client.shouldOpenQuickSetup = false
+                                }
+                            }
+                        }
+                    }
+                    .environmentObject(client)
+                    .environmentObject(l10n)
+                    .environmentObject(networkMonitor)
+                    .environmentObject(otaManager)
+                    .preferredColorScheme(isDarkMode ? .dark : .light)
+                    .tint(CafeTheme.latte)
+                }
                 .task {
                     // Auto-connect immediately on app launch & check both Firmware + App OTA
                     await client.autoConnectIfNeeded(phoneNetwork: networkMonitor.networkType)
+                    await networkMonitor.rescanCurrentWifi()
+                    if networkMonitor.networkType == .wifi {
+                        client.handleWifiConnectedForQuickSetup(
+                            gatewayIP: networkMonitor.detectedGatewayIP,
+                            ssid: networkMonitor.detectedSSID,
+                            wifiSessionID: networkMonitor.wifiSessionID,
+                            autoOpenEnabled: autoOpenQuickSetupOnWifi
+                        )
+                    }
                     await otaManager.checkAll(client: client)
                 }
                 .onChange(of: scenePhase) { newPhase in
                     if newPhase == .active {
                         Task {
                             await client.autoConnectIfNeeded(phoneNetwork: networkMonitor.networkType)
+                            await networkMonitor.rescanCurrentWifi()
                         }
                     }
                 }
@@ -43,6 +75,15 @@ struct BE7000CafeApp: App {
                     Task {
                         await client.autoConnectIfNeeded(phoneNetwork: newType)
                     }
+                }
+                .onChange(of: networkMonitor.wifiConnectedTick) { _ in
+                    guard networkMonitor.networkType == .wifi else { return }
+                    client.handleWifiConnectedForQuickSetup(
+                        gatewayIP: networkMonitor.detectedGatewayIP,
+                        ssid: networkMonitor.detectedSSID,
+                        wifiSessionID: networkMonitor.wifiSessionID,
+                        autoOpenEnabled: autoOpenQuickSetupOnWifi
+                    )
                 }
 
                 if isTetMode {

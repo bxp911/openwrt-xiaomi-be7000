@@ -1,5 +1,7 @@
 import Foundation
 import SwiftUI
+import Network
+import Darwin
 
 struct MacWifiNet: Identifiable, Equatable {
     let id: String
@@ -77,6 +79,78 @@ final class MacOpenWrtClient: ObservableObject {
     ]
 
     @Published var toastText: String?
+    @Published var isOnWifi: Bool = false
+    @Published var detectedGatewayIP: String?
+    @Published var autoSetupBanner: String?
+    @Published var wifiConnectedTick: Int = 0
+
+    private let pathMonitor = NWPathMonitor()
+    private let pathQueue = DispatchQueue(label: "com.phibui.BE7000CafeMac.netmon")
+    private var lastWifiGateway: String?
+
+    init() {
+        startWifiMonitor()
+    }
+
+    deinit {
+        pathMonitor.cancel()
+    }
+
+    private func startWifiMonitor() {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let onWifi = (path.status == .satisfied && path.usesInterfaceType(.wifi))
+            let gw = Self.detectLocalGatewayIP()
+            Task { @MainActor in
+                guard let self else { return }
+                let wasOnWifi = self.isOnWifi
+                self.isOnWifi = onWifi
+                self.detectedGatewayIP = gw
+                if onWifi && (!wasOnWifi || gw != self.lastWifiGateway) {
+                    self.lastWifiGateway = gw
+                    if let gw, !gw.isEmpty {
+                        self.host = gw
+                    }
+                    self.autoSetupBanner = "Đã nhận diện kết nối Wi-Fi (Gateway: \(gw ?? self.host)) — Chuyển ngay sang Setup Nhanh!"
+                    self.wifiConnectedTick += 1
+                }
+            }
+        }
+        pathMonitor.start(queue: pathQueue)
+    }
+
+    func rescanWifiNow() {
+        let gw = Self.detectLocalGatewayIP()
+        detectedGatewayIP = gw
+        if let gw, !gw.isEmpty {
+            host = gw
+        }
+        autoSetupBanner = "Đã nhận diện kết nối Wi-Fi (Gateway: \(gw ?? host)) — Chuyển ngay sang Setup Nhanh!"
+        wifiConnectedTick += 1
+    }
+
+    nonisolated static func detectLocalGatewayIP() -> String? {
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else { return nil }
+        defer { freeifaddrs(ifaddr) }
+        var ptr: UnsafeMutablePointer<ifaddrs>? = firstAddr
+        while let current = ptr {
+            let name = String(cString: current.pointee.ifa_name)
+            if (name == "en0" || name == "en1"),
+               let addr = current.pointee.ifa_addr,
+               addr.pointee.sa_family == UInt8(AF_INET) {
+                var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &hostname, socklen_t(hostname.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    let ip = String(cString: hostname)
+                    let parts = ip.split(separator: ".")
+                    if parts.count == 4, parts[0] == "192" || parts[0] == "10" || parts[0] == "172" {
+                        return "\(parts[0]).\(parts[1]).\(parts[2]).1"
+                    }
+                }
+            }
+            ptr = current.pointee.ifa_next
+        }
+        return nil
+    }
 
     private var sid: String = "00000000000000000000000000000000"
     private var activeURL: URL?

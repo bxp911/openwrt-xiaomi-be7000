@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 enum MacTab: String, CaseIterable, Identifiable {
+    case quickSetup = "Setup Nhanh"
     case dashboard = "Tổng quan"
     case wifi = "Wi-Fi 7 & User QoS"
     case hardware = "Phần cứng v3.0"
@@ -12,6 +13,7 @@ enum MacTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var icon: String {
         switch self {
+        case .quickSetup: return "wand.and.stars"
         case .dashboard: return "gauge.with.dots.needle.67percent"
         case .wifi: return "wifi"
         case .hardware: return "cpu.fill"
@@ -76,7 +78,18 @@ struct MacRootView: View {
     @EnvironmentObject var client: MacOpenWrtClient
     @Binding var isDark: Bool
     @Binding var isTet: Bool
+    @AppStorage("mac_auto_quick_setup") private var autoQuickSetupOnWifi: Bool = true
     @State private var selectedTab: MacTab = .dashboard
+
+    // Quick Setup states
+    @State private var qsWanProto = "dhcp"
+    @State private var qsPppoeUser = ""
+    @State private var qsPppoePass = ""
+    @State private var qsBandMode = "merged"
+    @State private var qsSsid = "BE7000_Cafe"
+    @State private var qsWifiPass = ""
+    @State private var qsEnableIPTV = false
+    @State private var qsEnableV3Max = true
 
     // Form states
     @State private var newUser = ""
@@ -124,14 +137,16 @@ struct MacRootView: View {
                 .safeAreaInset(edge: .bottom) {
                     VStack(alignment: .leading, spacing: 8) {
                         Divider()
+                        Toggle("Tự Setup khi vào Wi-Fi", isOn: $autoQuickSetupOnWifi)
+                            .toggleStyle(.switch).controlSize(.mini)
                         HStack {
                             Toggle("Tết", isOn: $isTet).toggleStyle(.switch).controlSize(.mini)
                             Spacer()
                             Toggle("Espresso", isOn: $isDark).toggleStyle(.switch).controlSize(.mini)
                         }
-                        Text(client.activeRoute)
+                        Text(client.isOnWifi ? "Wi-Fi • \(client.detectedGatewayIP ?? client.host)" : client.activeRoute)
                             .font(.caption2.bold())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(client.isOnWifi ? .green : .secondary)
                     }
                     .padding(12)
                 }
@@ -143,6 +158,7 @@ struct MacRootView: View {
                             if isTet { tetBanner }
                             headerBanner
                             switch selectedTab {
+                            case .quickSetup: quickSetupPane
                             case .dashboard: dashboardPane
                             case .wifi: wifiPane
                             case .hardware: hardwarePane
@@ -170,6 +186,17 @@ struct MacRootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: client.toastText)
+        .onAppear {
+            if autoQuickSetupOnWifi && client.isOnWifi {
+                selectedTab = .quickSetup
+            }
+        }
+        .onChange(of: client.wifiConnectedTick) { _ in
+            if autoQuickSetupOnWifi {
+                withAnimation { selectedTab = .quickSetup }
+                client.showToast("Đã nhận diện Wi-Fi (\(client.detectedGatewayIP ?? client.host)) — Chuyển đến Setup Nhanh!")
+            }
+        }
     }
 
     private var tetBanner: some View {
@@ -212,6 +239,78 @@ struct MacRootView: View {
         .background(heroGrad)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+    }
+
+    // MARK: - 0. Quick Setup (Auto-Open on Wi-Fi Connect)
+    private var quickSetupPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let banner = client.autoSetupBanner {
+                HStack(spacing: 12) {
+                    Image(systemName: "wifi.circle.fill").font(.title2).foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Tự động nhận diện kết nối Wi-Fi thành công").font(.subheadline.bold()).foregroundStyle(.green)
+                        Text(banner).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Quét lại Wi-Fi") { client.rescanWifiNow() }.buttonStyle(.bordered)
+                }
+                .padding(14)
+                .background(Color.green.opacity(0.10))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.green.opacity(0.35), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+
+            cardBox(title: "1. Kết nối Internet (WAN) & Truyền hình IPTV") {
+                HStack(spacing: 12) {
+                    Picker("Chế độ WAN", selection: $qsWanProto) {
+                        Text("DHCP tự động (Từ Modem nhà mạng)").tag("dhcp")
+                        Text("PPPoE (Quay số trực tiếp)").tag("pppoe")
+                    }.frame(width: 320)
+                    Toggle("Bật IPTV (Viettel/VNPT/FPT)", isOn: $qsEnableIPTV)
+                }
+                if qsWanProto == "pppoe" {
+                    HStack(spacing: 10) {
+                        TextField("Tài khoản PPPoE", text: $qsPppoeUser).textFieldStyle(.roundedBorder)
+                        SecureField("Mật khẩu PPPoE", text: $qsPppoePass).textFieldStyle(.roundedBorder)
+                    }
+                }
+            }
+
+            cardBox(title: "2. Cấu hình Wi-Fi 7 (Tự tương thích 2.4G đời cũ)") {
+                HStack(spacing: 12) {
+                    Picker("Chế độ sóng", selection: $qsBandMode) {
+                        Text("Gộp sóng 2.4G + 5G (Tự tương thích thiết bị cũ)").tag("merged")
+                        Text("Tách độc lập 2.4G & 5G").tag("split")
+                    }.frame(width: 360)
+                    Toggle("Kích hoạt luôn v3.0 Max Silicon", isOn: $qsEnableV3Max)
+                }
+                HStack(spacing: 10) {
+                    TextField("Tên Wi-Fi (SSID)", text: $qsSsid).textFieldStyle(.roundedBorder)
+                    SecureField("Mật khẩu Wi-Fi (tối thiểu 8 ký tự)", text: $qsWifiPass).textFieldStyle(.roundedBorder)
+                }
+            }
+
+            HStack(spacing: 12) {
+                Button("⚡ Áp dụng Setup Nhanh cho Xiaomi BE7000") {
+                    Task {
+                        await client.runAction(object: "be7000.bandmode", method: "apply", params: [
+                            "mode": qsBandMode, "en_2g": 1, "en_5g": 1,
+                            "ssid_2g": qsSsid, "ssid_5g": qsBandMode == "merged" ? qsSsid : "\(qsSsid)_5G",
+                            "key": qsWifiPass
+                        ], okMessage: "Đã áp dụng Setup Nhanh Wi-Fi (\(qsSsid))!")
+                        if qsEnableV3Max {
+                            await client.runAction(object: "be7000.hwmax", method: "boost_all", okMessage: "Hoàn tất Setup Nhanh + v3.0 Max Silicon!")
+                        }
+                    }
+                }
+                .buttonStyle(.borderedProminent).tint(latte)
+
+                Button("Vào Bảng điều khiển Tổng quan") {
+                    withAnimation { selectedTab = .dashboard }
+                }
+                .buttonStyle(.bordered)
+            }
+        }
     }
 
     // MARK: - 1. Dashboard & Connection

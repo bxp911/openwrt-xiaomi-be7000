@@ -327,6 +327,36 @@
     </main>
   </div>
 
+  <!-- AUTO WI-FI QUICK SETUP MODAL -->
+  <div id="quickSetupModal" class="hidden" style="position:fixed;inset:0;z-index:999;background:rgba(28,17,14,0.72);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px;">
+    <div class="card" style="max-width:520px;width:100%;margin:0;box-shadow:0 24px 60px rgba(0,0,0,0.45);border:1px solid rgba(212,163,115,0.45);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+        <h2 style="margin:0;">⚡ Setup Nhanh Xiaomi BE7000</h2>
+        <button class="btn btn-outline" style="padding:5px 12px;" onclick="closeQuickSetupModal()">Đóng</button>
+      </div>
+      <div id="qsDetectedBadge" style="padding:10px 12px;border-radius:12px;background:rgba(46,125,50,0.14);border:1px solid rgba(46,125,50,0.35);color:#2e7d32;font-size:13px;font-weight:700;margin-bottom:12px;">
+        Đã nhận diện kết nối Wi-Fi — Tự động chuyển đến Setup Nhanh!
+      </div>
+      <label>Tên Wi-Fi (SSID)</label>
+      <input id="qsSsid" value="BE7000_Cafe" placeholder="BE7000_Cafe" />
+      <label>Mật khẩu Wi-Fi (tối thiểu 8 ký tự)</label>
+      <input id="qsPass" type="password" placeholder="Nhập mật khẩu Wi-Fi mới..." />
+      <label>Chế độ sóng Wi-Fi 7</label>
+      <select id="qsBand">
+        <option value="merged">Gộp sóng 2.4G + 5G (Tự tương thích thiết bị 2.4G đời cũ)</option>
+        <option value="split">Tách độc lập 2.4G & 5G</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;">
+        <input type="checkbox" id="qsAutoToggle" checked style="width:auto;margin:0;" onchange="toggleAutoQuickSetupPref(this.checked)" />
+        Tự động mở Setup Nhanh mỗi khi kết nối vào Wi-Fi
+      </label>
+      <div class="row" style="margin-top:14px;">
+        <button class="btn" style="flex:1;" onclick="applyWebQuickSetup()">Áp dụng Setup Nhanh + v3.0 Max</button>
+        <button class="btn btn-outline" onclick="closeQuickSetupModal()">Vào Bảng điều khiển</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
   <script src="app.js"></script>
 </body>

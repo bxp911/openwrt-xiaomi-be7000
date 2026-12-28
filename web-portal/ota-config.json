@@ -1,11 +1,11 @@
 {
-  "ota_hub_version": "3.4.0",
+  "ota_hub_version": "3.5.0",
   "updated_at": "2026-12-28",
-  "web_version": "3.4.0",
-  "router_hotpatch_version": "3.4.0",
-  "ios_hotconfig_version": "3.4.0",
-  "notes_vi": "Thêm Trang Chào Wi-Fi Quán Cafe (Captive Portal Banner + Video MP4/Canvas + Đếm ngược + Đăng nhập Miễn phí/VIP) & App macOS Native.",
-  "notes_en": "Added Coffee Shop Wi-Fi Captive Portal (Promo Banner + Auto-Play Video + Countdown + Free/VIP Login) & Native macOS App.",
+  "web_version": "3.5.0",
+  "router_hotpatch_version": "3.5.0",
+  "ios_hotconfig_version": "3.5.0",
+  "notes_vi": "Tự động nhận diện kết nối Wi-Fi (en0 Gateway & SSID) và bật chuyển ngay đến trang Setup Nhanh trên iPhone, Mac & Web.",
+  "notes_en": "Auto-detect Wi-Fi connection (Gateway IP & SSID) and immediately launch Quick Setup on iPhone, Mac & Web.",
   "adblock_lists_count": 12,
   "iptv_presets": {
     "viettel_vlan": "2501",

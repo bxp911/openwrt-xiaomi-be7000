@@ -23,6 +23,10 @@ final class OpenWrtClient: ObservableObject {
     @Published var isAuthenticated = false
     @Published var isLoading = false
     @Published var toastMessage: String?
+    @Published var shouldOpenQuickSetup = false
+    @Published var autoDetectedWifiBanner: String?
+
+    private var lastPromptedWifiSession: String = ""
 
     @Published var status = RouterStatus()
     @Published var wifiNetworks: [WifiNetwork] = []
@@ -91,6 +95,38 @@ final class OpenWrtClient: ObservableObject {
         if let data = try? JSONEncoder().encode(config) {
             UserDefaults.standard.set(data, forKey: "be7000_connection_config")
         }
+    }
+
+    // MARK: - Auto-Detect Wi-Fi & Instant Quick Setup Transition
+    func handleWifiConnectedForQuickSetup(
+        gatewayIP: String?,
+        ssid: String?,
+        wifiSessionID: String,
+        autoOpenEnabled: Bool,
+        force: Bool = false
+    ) {
+        if let gw = gatewayIP, !gw.isEmpty {
+            if config.host.isEmpty || config.host == "192.168.1.1" || config.host == "192.168.31.1" || gw != config.host {
+                config.host = gw
+                saveConfig()
+            }
+        }
+
+        guard autoOpenEnabled || force else { return }
+        let sessionKey = wifiSessionID.isEmpty ? "wifi@\(gatewayIP ?? config.host)" : wifiSessionID
+        if !force && lastPromptedWifiSession == sessionKey {
+            return
+        }
+        lastPromptedWifiSession = sessionKey
+
+        let gwLabel = gatewayIP ?? config.host
+        if let ssid, !ssid.isEmpty {
+            autoDetectedWifiBanner = "Đã nhận diện Wi-Fi \"\(ssid)\" • Gateway \(gwLabel)"
+        } else {
+            autoDetectedWifiBanner = "Đã nhận diện kết nối Wi-Fi • Router \(gwLabel)"
+        }
+        shouldOpenQuickSetup = true
+        showToast("Đã nhận diện Wi-Fi (\(gwLabel)) — Đang mở Setup Nhanh!")
     }
 
     // MARK: - Authentication & Smart Auto-Connect (Wi-Fi LAN <-> 4G/5G Remote)

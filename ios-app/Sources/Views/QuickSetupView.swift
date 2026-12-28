@@ -4,6 +4,7 @@ struct QuickSetupView: View {
     @EnvironmentObject var client: OpenWrtClient
     @EnvironmentObject var l10n: LocalizationManager
     @Binding var isDarkMode: Bool
+    var autoDetectedBanner: String? = nil
     @Environment(\.dismiss) private var dismiss
 
     @State private var step: Int = 1
@@ -51,6 +52,27 @@ struct QuickSetupView: View {
 
                 ScrollView {
                     VStack(spacing: 16) {
+                        if let banner = autoDetectedBanner, !banner.isEmpty, !finished {
+                            HStack(spacing: 10) {
+                                Image(systemName: "wifi.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(Color(hex: 0x2E7D32))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(l10n.t("Tự động nhận diện Wi-Fi thành công", "Wi-Fi Auto-Detected"))
+                                        .font(.caption.bold())
+                                        .foregroundStyle(Color(hex: 0x2E7D32))
+                                    Text(banner)
+                                        .font(.caption2)
+                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                                }
+                                Spacer()
+                            }
+                            .padding(12)
+                            .background(Color(hex: 0x2E7D32).opacity(0.12))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: 0x2E7D32).opacity(0.35), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+
                         if !finished {
                             // 1-Tap QR Scan Banner for Instant Router Setup
                             Button {

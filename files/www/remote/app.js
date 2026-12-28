@@ -487,10 +487,68 @@ async function agentCommand(text) {
   }
 }
 
+function openQuickSetupModal(reasonText) {
+  const modal = document.getElementById('quickSetupModal');
+  if (!modal) return;
+  const badge = document.getElementById('qsDetectedBadge');
+  if (badge && reasonText) badge.textContent = reasonText;
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+}
+
+function closeQuickSetupModal() {
+  const modal = document.getElementById('quickSetupModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.style.display = 'none';
+}
+
+function toggleAutoQuickSetupPref(checked) {
+  localStorage.setItem('be7000_auto_qs_wifi', checked ? '1' : '0');
+  toast(checked ? 'Đã bật tự mở Setup Nhanh khi vào Wi-Fi!' : 'Đã tắt tự mở Setup Nhanh khi vào Wi-Fi');
+}
+
+async function applyWebQuickSetup() {
+  const ssid = (document.getElementById('qsSsid')?.value || 'BE7000_Cafe').trim();
+  const key = (document.getElementById('qsPass')?.value || '').trim();
+  const mode = document.getElementById('qsBand')?.value || 'merged';
+  await callAction('be7000.bandmode', 'apply', {
+    mode, en_2g: 1, en_5g: 1,
+    ssid_2g: ssid, ssid_5g: mode === 'merged' ? ssid : (ssid + '_5G'),
+    key
+  }, null);
+  await callAction('be7000.hwmax', 'boost_all', {}, `Hoàn tất Setup Nhanh Wi-Fi "${ssid}" + v3.0 Max Silicon!`);
+  closeQuickSetupModal();
+}
+
+function detectWifiAndAutoOpenQuickSetup(triggerSource) {
+  const enabled = localStorage.getItem('be7000_auto_qs_wifi') !== '0';
+  const cb = document.getElementById('qsAutoToggle');
+  if (cb) cb.checked = enabled;
+  if (!enabled) return;
+
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const isWifi = conn && (conn.type === 'wifi' || conn.effectiveType === '4g');
+  const isLocalRouter = /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\.|openwrt\.lan/i.test(location.hostname);
+  const forceParam = new URLSearchParams(location.search).get('quicksetup') === '1';
+
+  if (forceParam || isLocalRouter || triggerSource === 'online' || isWifi) {
+    const label = isLocalRouter
+      ? `Đã nhận diện Wi-Fi Router (${location.hostname}) — Tự động mở Setup Nhanh!`
+      : `Đã nhận diện kết nối Wi-Fi — Tự động chuyển ngay đến Setup Nhanh!`;
+    openQuickSetupModal(label);
+  }
+}
+
+window.addEventListener('online', () => {
+  detectWifiAndAutoOpenQuickSetup('online');
+});
+
 window.addEventListener('DOMContentLoaded', () => {
   initTetPetals();
   const saved = localStorage.getItem('be7000_remote_url');
   if (saved) document.getElementById('routerUrl').value = saved;
+  detectWifiAndAutoOpenQuickSetup('load');
   // Auto-check Web Platform OTA version in background
   fetch('/ota-config.json?t=' + Date.now()).then(r => r.json()).then(cfg => {
     const prev = localStorage.getItem('be7000_web_ver');
