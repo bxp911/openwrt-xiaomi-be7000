@@ -56,6 +56,41 @@ struct HardwareMaxView: View {
                     .background(CafeTheme.heroGradient)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
+                    // v3.0 1-Tap Full Silicon Unleashed Card
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label(l10n.t("Công nghệ Mới nhất v3.0 (Mở khóa toàn bộ Silicon)", "Next-Gen v3.0 Stack (Unleash Full Silicon)"), systemImage: "sparkles")
+                            .font(.headline)
+                            .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+
+                        Button {
+                            Task {
+                                await client.applyHardwareV3Action(
+                                    method: "boost_all",
+                                    label: l10n.t("Toàn bộ v3.0 Max Silicon (PPE 10G + BBR + DoQ + Wi-Fi 7 MLO + ZRAM)", "Full v3.0 Max Silicon Active")
+                                )
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "bolt.shield.fill")
+                                Text(l10n.t("Kích hoạt Toàn bộ v3.0 Max Silicon (1 Chạm)", "Activate All v3.0 Max Silicon (1 Tap)"))
+                                    .font(.subheadline.bold())
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(CafeTheme.heroGradient)
+                            .foregroundStyle(Color(hex: 0xFFF8F0))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                            v3MiniButton(icon: "network", title: "PPE 10G + BBR", sub: "131K Conntrack", method: "nextgen_net")
+                            v3MiniButton(icon: "lock.shield.fill", title: "DNS DoQ / DoH3", sub: "DNSSEC + 10K Cache", method: "encrypted_dns")
+                            v3MiniButton(icon: "globe.badge.chevron.backward", title: "WireGuard 2.5G", sub: "+ Tailscale Exit", method: "vpn_turbo")
+                            v3MiniButton(icon: "memorychip.fill", title: "ZRAM LZ4 1.5G", sub: "+ USB 3.0 Docker", method: "zram_docker")
+                        }
+                    }
+                    .cafeCard(isDark: isDarkMode)
+
                     // 1. Qualcomm IPQ9554 CPU Governor & 1GB DDR4 Tuning
                     VStack(alignment: .leading, spacing: 12) {
                         Label(l10n.t("CPU IPQ9554 (4 nhân Cortex-A73 @ 1.5GHz)", "IPQ9554 CPU (Quad A73 @ 1.5GHz)"), systemImage: "cpu")
@@ -179,6 +214,29 @@ struct HardwareMaxView: View {
                 portsMode = info.portsMode
                 usbStatus = info.usbStatus
             }
+        }
+    }
+
+    private func v3MiniButton(icon: String, title: String, sub: String, method: String) -> some View {
+        Button {
+            Task { await client.applyHardwareV3Action(method: method, label: "\(title) (\(sub))") }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: icon)
+                    .font(.headline)
+                    .foregroundStyle(CafeTheme.latte)
+                Text(title)
+                    .font(.caption.bold())
+                    .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                Text(sub)
+                    .font(.caption2)
+                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(11)
+            .background(CafeTheme.background(isDarkMode))
+            .clipShape(RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).stroke(CafeTheme.border(isDarkMode), lineWidth: 1))
         }
     }
 

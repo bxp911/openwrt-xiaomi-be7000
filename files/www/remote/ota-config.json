@@ -1,11 +1,11 @@
 {
-  "ota_hub_version": "2.5.0",
+  "ota_hub_version": "3.0.0",
   "updated_at": "2026-12-28",
-  "web_version": "2.5.0",
-  "router_hotpatch_version": "2.5.0",
-  "ios_hotconfig_version": "2.5.0",
-  "notes_vi": "Mở khóa tối đa phần cứng Xiaomi BE7000 (IPQ9554 1.5GHz, 4×2.5G Dual-WAN/LACP 5G/Gaming Port, Wi-Fi 7 4K-QAM/MLO/160MHz, USB 3.0 NAS + Time Machine + DLNA + Aria2) & Quét QR Setup nhanh.",
-  "notes_en": "BE7000 Full Hardware Unleashed (IPQ9554 1.5GHz, 4x2.5G Dual-WAN/LACP/Gaming Port, Wi-Fi 7 4K-QAM/MLO/160MHz, USB 3.0 Private Cloud) & QR Quick Setup.",
+  "web_version": "3.0.0",
+  "router_hotpatch_version": "3.0.0",
+  "ios_hotconfig_version": "3.0.0",
+  "notes_vi": "BE7000 v3.0 Max Silicon: PPE Hardware Offload 10Gbps, TCP BBR + 131K Conntrack, DNS Mã hóa DoQ/DoH3 + DNSSEC, WireGuard 2.5G + Tailscale Exit Node, ZRAM LZ4 1.5GB & USB 3.0 Docker/NAS.",
+  "notes_en": "BE7000 v3.0 Max Silicon: PPE 10G Hardware Flow Offload, TCP BBR + 131K Conntrack, DoQ/DoH3 + DNSSEC, WireGuard 2.5G + Tailscale Exit Node, ZRAM LZ4 & USB 3.0 Docker/NAS.",
   "adblock_lists_count": 12,
   "iptv_presets": {
     "viettel_vlan": "2501",

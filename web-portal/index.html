@@ -188,16 +188,23 @@
         </div>
 
         <div class="card">
-          <h2>Khai Thác Tối Đa Phần Cứng Xiaomi BE7000 (IPQ9554 • 4×2.5G • Wi-Fi 7 • USB 3.0)</h2>
-          <p class="sub">Mở khóa toàn bộ sức mạnh 4 nhân Cortex-A73 1.5GHz, 1GB DDR4, 4 cổng 2.5Gbps (Dual-WAN 5G / LACP 5G NAS / Gaming Port), Wi-Fi 7 4K-QAM/160MHz/MLO & USB 3.0 Private Cloud.</p>
+          <h2>Khai Thác Tối Đa Phần Cứng Xiaomi BE7000 v3.0 (IPQ9554 • 4×2.5G • Wi-Fi 7 • USB 3.0)</h2>
+          <p class="sub">Mở khóa toàn bộ công nghệ mới nhất: PPE Hardware Flow Offload 10Gbps, TCP BBR + 131K Conntrack (1GB DDR4), DNS Mã hóa DoQ/DoH3 + DNSSEC, WireGuard 2.5G + Tailscale Exit Node, ZRAM LZ4 (1.5GB) + USB 3.0 Docker/NAS.</p>
           <div class="row" style="margin-bottom:10px;">
-            <button class="btn" onclick="callAction('be7000.hwmax','cpu_mode',{mode:'performance'},'Đã mở khóa CPU IPQ9554 Max 1.5GHz + Tối ưu 1GB DDR4')">CPU Max 1.5GHz</button>
+            <button class="btn" onclick="callAction('be7000.hwmax','boost_all',{},'Đã kích hoạt Toàn bộ v3.0 Max Silicon (PPE 10G + BBR + DoQ + Wi-Fi 7 MLO + ZRAM + VPN)')">Kích hoạt Toàn bộ v3.0 Max Silicon (1 Chạm)</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','nextgen_net',{},'Đã bật PPE Hardware Offload 10Gbps + BBR + 131K Conntrack')">PPE 10G + BBR</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','encrypted_dns',{},'Đã bật DNS Mã hóa DoQ / DoH3 + DNSSEC')">DNS DoQ / DoH3</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','vpn_turbo',{},'Đã bật WireGuard 2.5G Multi-Core + Tailscale Exit Node')">WireGuard 2.5G + Tailscale</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','zram_docker',{},'Đã bật ZRAM LZ4 1.5GB + USB 3.0 Docker Ready')">ZRAM LZ4 + USB3 Docker</button>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','cpu_mode',{mode:'performance'},'Đã mở khóa CPU IPQ9554 Max 1.5GHz + Tối ưu 1GB DDR4')">CPU Max 1.5GHz</button>
             <button class="btn btn-outline" onclick="callAction('be7000.hwmax','ports_mode',{mode:'dual_wan'},'Đã bật Dual-WAN 2×2.5G (Cộng gộp 5Gbps + Failover)')">Dual-WAN 5Gbps</button>
             <button class="btn btn-outline" onclick="callAction('be7000.hwmax','ports_mode',{mode:'lacp_5g'},'Đã bật LACP 802.3ad 2×2.5G = 5Gbps NAS')">LACP 5Gbps NAS</button>
             <button class="btn btn-outline" onclick="callAction('be7000.hwmax','ports_mode',{mode:'gaming_port'},'Đã bật Cổng LAN1 2.5G Chuyên Game (DSCP CS4)')">Cổng Game 2.5G</button>
           </div>
           <div class="row">
-            <button class="btn" onclick="callAction('be7000.hwmax','wifi7_pro',{mlo:1,twt:1,bw160:1},'Đã mở khóa Full Wi-Fi 7 (4096-QAM • 160MHz • MLO • TWT)')">Full Wi-Fi 7 (MLO+160MHz)</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.hwmax','wifi7_pro',{mlo:1,twt:1,bw160:1},'Đã mở khóa Full Wi-Fi 7 (4096-QAM • 160MHz • MLO • TWT)')">Full Wi-Fi 7 (MLO+160MHz)</button>
             <button class="btn btn-outline" onclick="callAction('be7000.hwmax','usb_nas',{samba:1,timemachine:1,dlna:1,aria2:1},'Đã bật USB 3.0 Private Cloud (Samba4 + Time Machine + DLNA + Aria2)')">USB 3.0 NAS + Time Machine</button>
           </div>
         </div>

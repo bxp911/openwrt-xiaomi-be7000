@@ -949,6 +949,14 @@ final class OpenWrtClient: ObservableObject {
         } catch { showToast(error.localizedDescription) }
     }
 
+    func applyHardwareV3Action(method: String, label: String) async {
+        if config.demoMode { showToast("Demo v3.0: \(label)"); return }
+        do {
+            _ = try await callUbus(object: "be7000.hwmax", method: method)
+            showToast("v3.0 Active: \(label)")
+        } catch { showToast(error.localizedDescription) }
+    }
+
     func showToast(_ message: String) {
         toastMessage = message
         Task {
