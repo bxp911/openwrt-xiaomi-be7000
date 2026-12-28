@@ -12,7 +12,7 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                CafeTheme.background(isDarkMode).ignoresSafeArea()
+                CafeTheme.ambientBackground(isDarkMode)
 
                 ScrollView {
                     VStack(spacing: 16) {
@@ -61,12 +61,30 @@ struct DashboardView: View {
                                     .lineLimit(1)
                             }
                             .font(.caption)
-                            .foregroundStyle(Color(hex: 0xFFF8F0).opacity(0.9))
+                            .foregroundStyle(Color(hex: 0xFFF8F0).opacity(0.92))
+
+                            // Hardware Spec Pill Bar
+                            HStack(spacing: 6) {
+                                ForEach(["IPQ9554", "4×2.5G", "Wi-Fi 7", "1GB DDR4"], id: \.self) { tag in
+                                    Text(tag)
+                                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Color.white.opacity(0.16))
+                                        .foregroundStyle(Color(hex: 0xFFF8F0))
+                                        .clipShape(Capsule())
+                                }
+                                Spacer()
+                            }
                         }
                         .padding(20)
                         .background(CafeTheme.heroGradient)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .shadow(color: CafeTheme.espresso.opacity(0.2), radius: 12, y: 6)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .shadow(color: CafeTheme.espresso.opacity(0.28), radius: 16, y: 8)
 
                         // Live Dual-OTA Update Notification Banner (Firmware + iOS App)
                         if ota.hasAnyUpdate {
@@ -98,33 +116,51 @@ struct DashboardView: View {
                             }
                         }
 
-                        // 1-Click Quick Setup Wizard Card
-                        NavigationLink {
-                            QuickSetupView(isDarkMode: $isDarkMode)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(CafeTheme.latte)
-                                        .frame(width: 44, height: 44)
-                                    Image(systemName: "wand.and.stars")
-                                        .font(.title3)
-                                        .foregroundStyle(Color(hex: 0xFFF8F0))
-                                }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(l10n.t("Setup nhanh Router (4 bước)", "Quick Router Setup (4 Steps)"))
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
-                                    Text(l10n.t("Cấu hình WAN, Wi-Fi 7, MU-MIMO, TurboNet & IPTV trong 30 giây", "Configure WAN, Wi-Fi 7, MU-MIMO, TurboNet & IPTV in 30s"))
-                                        .font(.caption)
-                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                        // Bento 2x2 Smart Control Hub
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            NavigationLink {
+                                QuickSetupView(isDarkMode: $isDarkMode)
+                            } label: {
+                                bentoTile(
+                                    icon: "qrcode.viewfinder",
+                                    title: l10n.t("Setup & QR", "QR Setup"),
+                                    subtitle: l10n.t("Quét QR 4 bước", "4-step wizard"),
+                                    accent: CafeTheme.latte
+                                )
                             }
-                            .cafeCard(isDark: isDarkMode)
+
+                            NavigationLink {
+                                HardwareMaxView(isDarkMode: $isDarkMode)
+                            } label: {
+                                bentoTile(
+                                    icon: "cpu.fill",
+                                    title: l10n.t("Silicon v3.0", "Silicon v3.0"),
+                                    subtitle: "PPE 10G • USB3",
+                                    accent: CafeTheme.roasted
+                                )
+                            }
+
+                            NavigationLink {
+                                TurboBoostView(isDarkMode: $isDarkMode)
+                            } label: {
+                                bentoTile(
+                                    icon: "bolt.fill",
+                                    title: "TurboNet 2.5G",
+                                    subtitle: "BBR • 4×4 MU-MIMO",
+                                    accent: CafeTheme.crema
+                                )
+                            }
+
+                            NavigationLink {
+                                AdBlockView(isDarkMode: $isDarkMode)
+                            } label: {
+                                bentoTile(
+                                    icon: "shield.checkered",
+                                    title: l10n.t("Chặn Ads Pro", "AdBlock Pro"),
+                                    subtitle: "TikTok • FB • TV",
+                                    accent: CafeTheme.onlineGreen
+                                )
+                            }
                         }
 
                         // Hardware Metrics Grid
@@ -144,93 +180,6 @@ struct DashboardView: View {
                                 icon: "laptopcomputer.and.iphone",
                                 isDark: isDarkMode
                             )
-                        }
-
-                        // BE7000 Full Hardware Unleashing Card
-                        NavigationLink {
-                            HardwareMaxView(isDarkMode: $isDarkMode)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(CafeTheme.heroGradient)
-                                        .frame(width: 44, height: 44)
-                                    Image(systemName: "cpu.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(Color(hex: 0xFFF8F0))
-                                }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(l10n.t("Khai thác tối đa Phần cứng BE7000", "BE7000 Full Hardware Max"))
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
-                                    Text(l10n.t("IPQ9554 1.5GHz • 4×2.5G Dual-WAN/LACP • Wi-Fi 7 MLO • USB 3.0 NAS", "IPQ9554 1.5GHz • 4×2.5G Dual-WAN/LACP • Wi-Fi 7 MLO • USB 3.0 NAS"))
-                                        .font(.caption)
-                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                            }
-                            .cafeCard(isDark: isDarkMode)
-                        }
-
-                        // TurboNet Maximum Acceleration Shortcut Card
-                        NavigationLink {
-                            TurboBoostView(isDarkMode: $isDarkMode)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(CafeTheme.crema.opacity(0.24))
-                                        .frame(width: 44, height: 44)
-                                    Image(systemName: "bolt.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(CafeTheme.latte)
-                                }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(l10n.t("Tăng tốc mạng tối đa (TurboNet)", "TurboNet Max Acceleration"))
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
-                                    Text("\(client.turboProfile.title(vi: l10n.language == .vi)) • TCP \(client.turboTcpCC.uppercased()) • 4-Core RPS")
-                                        .font(.caption)
-                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                            }
-                            .cafeCard(isDark: isDarkMode)
-                        }
-
-                        // Premium Multi-Platform Ad-Blocking Card
-                        NavigationLink {
-                            AdBlockView(isDarkMode: $isDarkMode)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(CafeTheme.crema.opacity(0.24))
-                                        .frame(width: 44, height: 44)
-                                    Image(systemName: "shield.checkered")
-                                        .font(.title3)
-                                        .foregroundStyle(CafeTheme.latte)
-                                }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(l10n.t("Chặn quảng cáo Cao Cấp (Mọi App & TV)", "Premium AdBlock (All Apps & TVs)"))
-                                        .font(.subheadline.bold())
-                                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
-                                    Text("\(client.adBlockProfile.title(vi: l10n.language == .vi)) • HaGeZi + OISD + ABPVN")
-                                        .font(.caption)
-                                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
-                            }
-                            .cafeCard(isDark: isDarkMode)
                         }
 
                         // IPTV Shortcut Card
@@ -394,6 +343,37 @@ struct DashboardView: View {
                 Text(l10n.t("Kết nối Wi-Fi sẽ tạm gián đoạn khoảng 60 giây.", "Wi-Fi will disconnect for about 60 seconds."))
             }
         }
+    }
+
+    private func bentoTile(icon: String, title: String, subtitle: String, accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(accent.opacity(isDarkMode ? 0.28 : 0.16))
+                        .frame(width: 38, height: 38)
+                    Image(systemName: icon)
+                        .font(.headline)
+                        .foregroundStyle(isDarkMode && accent == CafeTheme.roasted ? CafeTheme.crema : accent)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2.bold())
+                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode).opacity(0.7))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cafeCard(isDark: isDarkMode)
     }
 }
 

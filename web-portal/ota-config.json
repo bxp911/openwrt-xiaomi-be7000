@@ -1,11 +1,11 @@
 {
-  "ota_hub_version": "3.0.0",
+  "ota_hub_version": "3.1.0",
   "updated_at": "2026-12-28",
-  "web_version": "3.0.0",
-  "router_hotpatch_version": "3.0.0",
-  "ios_hotconfig_version": "3.0.0",
-  "notes_vi": "BE7000 v3.0 Max Silicon: PPE Hardware Offload 10Gbps, TCP BBR + 131K Conntrack, DNS Mã hóa DoQ/DoH3 + DNSSEC, WireGuard 2.5G + Tailscale Exit Node, ZRAM LZ4 1.5GB & USB 3.0 Docker/NAS.",
-  "notes_en": "BE7000 v3.0 Max Silicon: PPE 10G Hardware Flow Offload, TCP BBR + 131K Conntrack, DoQ/DoH3 + DNSSEC, WireGuard 2.5G + Tailscale Exit Node, ZRAM LZ4 & USB 3.0 Docker/NAS.",
+  "web_version": "3.1.0",
+  "router_hotpatch_version": "3.1.0",
+  "ios_hotconfig_version": "3.1.0",
+  "notes_vi": "Nâng cấp giao diện Cafe Sữa Glassmorphism cao cấp, Bento Grid 2×2 trên iPhone, hiệu ứng chuyển mượt & thanh thông số phần cứng BE7000.",
+  "notes_en": "Upgraded luxury Cafe Sua Glassmorphism UI, 2x2 Bento Quick-Action Grid on iOS, smooth transitions & BE7000 hardware spec bar.",
   "adblock_lists_count": 12,
   "iptv_presets": {
     "viettel_vlan": "2501",
