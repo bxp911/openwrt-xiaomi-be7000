@@ -274,6 +274,16 @@
       <!-- TAB 6: OTA & SYSTEM -->
       <section id="tab-ota" class="tab-pane hidden">
         <div class="card">
+          <h2>Mở Port WAN Truy Cập Router Từ Xa (HTTPS 8443 • SSH 2222 • WireGuard 51820)</h2>
+          <p class="sub">Mở cổng trực tiếp trên Firewall OpenWrt + uhttpd SSL/CORS + bảo vệ chống dò mật khẩu BanIP để truy cập router từ mọi nơi qua Internet.</p>
+          <div class="row">
+            <button class="btn" onclick="callAction('be7000.remote','open_ports',{https_port:'8443',open_ssh:0,ssh_port:'2222',open_wg:1,wg_port:'51820'},'Đã mở Port WAN HTTPS :8443 + WireGuard :51820/udp + BanIP')">Mở Port HTTPS :8443 + VPN :51820</button>
+            <button class="btn btn-outline" onclick="callAction('be7000.remote','open_ports',{https_port:'8443',open_ssh:1,ssh_port:'2222',open_wg:1,wg_port:'51820'},'Đã mở Port WAN HTTPS :8443 + SSH :2222 + VPN :51820')">Mở thêm SSH :2222</button>
+            <button class="btn btn-danger" onclick="callAction('be7000.remote','close_ports',{},'Đã đóng toàn bộ Port WAN (Chỉ LAN)')">Đóng toàn bộ Port WAN</button>
+          </div>
+        </div>
+
+        <div class="card">
           <h2>Cập nhật Firmware OTA (Xác thực SHA-256)</h2>
           <p class="sub" id="otaStatus">Sẵn sàng kiểm tra phiên bản Firmware OpenWrt mới nhất từ GitHub Releases.</p>
           <div class="row">

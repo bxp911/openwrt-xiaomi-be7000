@@ -1,21 +1,27 @@
 #!/bin/sh
 # ==============================================================================
-# /usr/libexec/rpcd/be7000.remote - ubus RPC backend for Remote Web Gateway
+# /usr/libexec/rpcd/be7000.remote - ubus RPC backend for Remote Web & WAN Ports
 # ==============================================================================
 
 case "$1" in
   list)
-    echo '{"status":{},"apply":{"mode":"str","domain":"str","token":"str","port":"str"}}'
+    echo '{"status":{},"apply":{"mode":"str","domain":"str","token":"str","port":"str"},"open_ports":{"https_port":"str","open_ssh":0,"ssh_port":"str","open_wg":1,"wg_port":"str"},"close_ports":{}}'
     ;;
   call)
     case "$2" in
-      status)
-        /usr/bin/be7000-remote status
+      status|close_ports)
+        /usr/bin/be7000-remote "$2"
         ;;
       apply)
         read -r input
         get_s() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
         /usr/bin/be7000-remote apply "$(get_s mode)" "$(get_s domain)" "$(get_s token)" "$(get_s port)"
+        ;;
+      open_ports)
+        read -r input
+        get_s() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+        get_n() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p"; }
+        /usr/bin/be7000-remote open_ports "$(get_s https_port)" "$(get_n open_ssh)" "$(get_s ssh_port)" "$(get_n open_wg)" "$(get_s wg_port)"
         ;;
     esac
     ;;

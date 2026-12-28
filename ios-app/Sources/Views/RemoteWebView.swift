@@ -55,6 +55,11 @@ struct RemoteWebView: View {
     @State private var domain: String = "be7000.yourdomain.com"
     @State private var tunnelToken: String = ""
     @State private var customPort: String = "8443"
+    @State private var openWANSSH: Bool = false
+    @State private var sshPort: String = "2222"
+    @State private var openWANWG: Bool = true
+    @State private var wgPort: String = "51820"
+    @State private var openedPortURL: String?
     @State private var isApplying: Bool = false
 
     private var computedPortalURL: String {
@@ -76,6 +81,99 @@ struct RemoteWebView: View {
 
             ScrollView {
                 VStack(spacing: 16) {
+                    // 0. Quick WAN Remote Port Opening Card (HTTPS 8443 / SSH 2222 / WG 51820)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label(
+                            l10n.t("Mở Port WAN truy cập Router từ xa", "Open WAN Ports for Remote Access"),
+                            systemImage: "network.badge.shield.half.filled"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(CafeTheme.primaryText(isDarkMode))
+
+                        Text(l10n.t(
+                            "Mở cổng HTTPS (8443) trên Firewall OpenWrt + uhttpd CORS + bảo vệ BanIP để App iOS & Web truy cập thẳng từ Internet.",
+                            "Opens HTTPS (8443) on OpenWrt Firewall + uhttpd CORS + BanIP shield so iOS App & Web connect directly over the Internet."
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("HTTPS Web/App").font(.caption2.bold()).foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                TextField("8443", text: $customPort)
+                                    .keyboardType(.numberPad)
+                                    .padding(10)
+                                    .background(CafeTheme.background(isDarkMode))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("SSH Port").font(.caption2.bold()).foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                TextField("2222", text: $sshPort)
+                                    .keyboardType(.numberPad)
+                                    .padding(10)
+                                    .background(CafeTheme.background(isDarkMode))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("WireGuard UDP").font(.caption2.bold()).foregroundStyle(CafeTheme.secondaryText(isDarkMode))
+                                TextField("51820", text: $wgPort)
+                                    .keyboardType(.numberPad)
+                                    .padding(10)
+                                    .background(CafeTheme.background(isDarkMode))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+
+                        Toggle(l10n.t("Mở thêm cổng SSH từ xa (:\(sshPort) → 22)", "Also open remote SSH (:\(sshPort) → 22)"), isOn: $openWANSSH)
+                            .font(.caption.bold()).tint(CafeTheme.latte)
+                        Toggle(l10n.t("Mở cổng WireGuard VPN (:\(wgPort)/udp)", "Open WireGuard VPN (:\(wgPort)/udp)"), isOn: $openWANWG)
+                            .font(.caption.bold()).tint(CafeTheme.latte)
+
+                        HStack(spacing: 10) {
+                            Button {
+                                Task {
+                                    openedPortURL = await client.openRemoteWANPorts(
+                                        httpsPort: customPort,
+                                        openSSH: openWANSSH,
+                                        sshPort: sshPort,
+                                        openWG: openWANWG,
+                                        wgPort: wgPort
+                                    )
+                                }
+                            } label: {
+                                Label(l10n.t("Mở Port ngay", "Open Ports Now"), systemImage: "lock.open.fill")
+                                    .font(.subheadline.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(CafeTheme.heroGradient)
+                                    .foregroundStyle(Color(hex: 0xFFF8F0))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                            }
+
+                            Button {
+                                Task {
+                                    await client.closeRemoteWANPorts()
+                                    openedPortURL = nil
+                                }
+                            } label: {
+                                Text(l10n.t("Đóng Port", "Close"))
+                                    .font(.subheadline.bold())
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                                    .background(CafeTheme.dangerRed.opacity(0.16))
+                                    .foregroundStyle(CafeTheme.dangerRed)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                        }
+
+                        if let liveUrl = openedPortURL {
+                            Text(l10n.t("Địa chỉ truy cập từ xa: \(liveUrl)", "Remote URL: \(liveUrl)"))
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(CafeTheme.onlineGreen)
+                        }
+                    }
+                    .cafeCard(isDark: isDarkMode)
+
                     // Platform Mode Selector
                     VStack(alignment: .leading, spacing: 12) {
                         Label(

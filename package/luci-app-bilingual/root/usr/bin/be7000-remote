@@ -1,34 +1,108 @@
 #!/bin/sh
 # ==============================================================================
-# /usr/bin/be7000-remote - Secure Remote Web Access Gateway for Xiaomi BE7000
-# Modes:
-#   1. cloudflare : Cloudflare Tunnel (Zero port-forward, bypasses CGNAT, HTTPS)
-#   2. tailscale  : Tailscale Serve HTTPS (Private MagicDNS SSL, bypasses CGNAT)
-#   3. ddns_https : Custom WAN HTTPS port (e.g. 8443) + uhttpd SSL + Firewall rule
-#   4. off        : Disable all external WAN web access (LAN-only)
+# /usr/bin/be7000-remote - Secure Remote Web & WAN Port Gateway for Xiaomi BE7000
+# Modes & Port Controls:
+#   1. open_ports : Open WAN HTTPS (default 8443), optional SSH (2222), WG (51820/udp)
+#   2. close_ports: Close all WAN remote ports (LAN-only)
+#   3. cloudflare : Cloudflare Tunnel (Zero port-forward, bypasses CGNAT, HTTPS)
+#   4. tailscale  : Tailscale Serve HTTPS (Private MagicDNS SSL, bypasses CGNAT)
+#   5. ddns_https : Custom WAN HTTPS port (default 8443) + uhttpd SSL + Firewall
 # ==============================================================================
 set -eu
 
 STATE_FILE="/etc/be7000-remote.state"
 URL_FILE="/etc/be7000-remote.url"
-CURRENT_MODE="$(cat "$STATE_FILE" 2>/dev/null || echo 'tailscale')"
+CURRENT_MODE="$(cat "$STATE_FILE" 2>/dev/null || echo 'ddns_https')"
 CURRENT_URL="$(cat "$URL_FILE" 2>/dev/null || echo '')"
 
-disable_wan_port() {
+get_public_ip() {
+  curl -fsSL --max-time 4 https://api.ipify.org 2>/dev/null || echo ""
+}
+
+disable_wan_ports() {
   uci -q delete firewall.be7000_remote_https || true
+  uci -q delete firewall.be7000_remote_ssh || true
+  uci -q delete firewall.be7000_remote_wg || true
   uci -q commit firewall
   /etc/init.d/firewall reload >/dev/null 2>&1 || true
 }
 
+cmd_open_ports() {
+  HTTPS_PORT="${1:-8443}"
+  OPEN_SSH="${2:-0}"
+  SSH_PORT="${3:-2222}"
+  OPEN_WG="${4:-1}"
+  WG_PORT="${5:-51820}"
+
+  # 1. Expose uhttpd HTTPS on custom high port (8443) + keep local 80/443
+  uci -q delete uhttpd.main.listen_https || true
+  uci -q add_list uhttpd.main.listen_https="0.0.0.0:443"
+  uci -q add_list uhttpd.main.listen_https="[::]:443"
+  uci -q add_list uhttpd.main.listen_https="0.0.0.0:${HTTPS_PORT}"
+  uci -q add_list uhttpd.main.listen_https="[::]:${HTTPS_PORT}"
+  uci -q set uhttpd.main.ubus_prefix='/ubus'
+  uci -q set uhttpd.main.ubus_cors='1'
+  uci -q set uhttpd.main.rfc1918_filter='0'
+  uci -q commit uhttpd
+  /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+
+  # 2. Firewall WAN -> Router HTTPS rule
+  uci -q set firewall.be7000_remote_https=rule
+  uci -q set firewall.be7000_remote_https.name='Allow-BE7000-Remote-HTTPS'
+  uci -q set firewall.be7000_remote_https.src='wan'
+  uci -q set firewall.be7000_remote_https.proto='tcp'
+  uci -q set firewall.be7000_remote_https.dest_port="${HTTPS_PORT}"
+  uci -q set firewall.be7000_remote_https.target='ACCEPT'
+
+  # 3. Optional WAN SSH on custom high port (redirect WAN:2222 -> Router:22)
+  if [ "$OPEN_SSH" = "1" ]; then
+    uci -q set firewall.be7000_remote_ssh=redirect
+    uci -q set firewall.be7000_remote_ssh.name='Allow-BE7000-Remote-SSH'
+    uci -q set firewall.be7000_remote_ssh.src='wan'
+    uci -q set firewall.be7000_remote_ssh.proto='tcp'
+    uci -q set firewall.be7000_remote_ssh.src_dport="${SSH_PORT}"
+    uci -q set firewall.be7000_remote_ssh.dest_port='22'
+    uci -q set firewall.be7000_remote_ssh.target='DNAT'
+  else
+    uci -q delete firewall.be7000_remote_ssh || true
+  fi
+
+  # 4. Optional WireGuard VPN UDP Port (51820)
+  if [ "$OPEN_WG" = "1" ]; then
+    uci -q set firewall.be7000_remote_wg=rule
+    uci -q set firewall.be7000_remote_wg.name='Allow-BE7000-WireGuard'
+    uci -q set firewall.be7000_remote_wg.src='wan'
+    uci -q set firewall.be7000_remote_wg.proto='udp'
+    uci -q set firewall.be7000_remote_wg.dest_port="${WG_PORT}"
+    uci -q set firewall.be7000_remote_wg.target='ACCEPT'
+  else
+    uci -q delete firewall.be7000_remote_wg || true
+  fi
+
+  uci -q commit firewall
+  /etc/init.d/firewall reload >/dev/null 2>&1 || true
+
+  # Ensure BanIP brute-force protection is active when WAN ports are open
+  /etc/init.d/banip enable >/dev/null 2>&1 || true
+  /etc/init.d/banip start >/dev/null 2>&1 || true
+
+  pub_ip="$(get_public_ip)"
+  [ -n "$pub_ip" ] && echo "https://${pub_ip}:${HTTPS_PORT}/remote/" > "$URL_FILE"
+  echo "ddns_https" > "$STATE_FILE"
+
+  printf '{"ok":true,"public_ip":"%s","https_port":"%s","ssh_open":%s,"ssh_port":"%s","wg_open":%s,"wg_port":"%s","url":"https://%s:%s/remote/"}\n' \
+    "$pub_ip" "$HTTPS_PORT" "$OPEN_SSH" "$SSH_PORT" "$OPEN_WG" "$WG_PORT" "${pub_ip:-YOUR_WAN_IP}" "$HTTPS_PORT"
+}
+
 cmd_apply() {
-  MODE="${1:-tailscale}"
+  MODE="${1:-ddns_https}"
   DOMAIN="${2:-}"
   TOKEN="${3:-}"
   PORT="${4:-8443}"
 
   case "$MODE" in
     cloudflare)
-      disable_wan_port
+      disable_wan_ports
       if [ -n "$TOKEN" ]; then
         uci -q set cloudflared.config.enabled='1'
         uci -q set cloudflared.config.token="${TOKEN}"
@@ -39,7 +113,7 @@ cmd_apply() {
       [ -n "$DOMAIN" ] && echo "https://${DOMAIN}/remote/" > "$URL_FILE"
       ;;
     tailscale)
-      disable_wan_port
+      disable_wan_ports
       /etc/init.d/tailscale enable >/dev/null 2>&1 || true
       /etc/init.d/tailscale start >/dev/null 2>&1 || true
       if command -v tailscale >/dev/null 2>&1; then
@@ -48,26 +122,11 @@ cmd_apply() {
       [ -n "$DOMAIN" ] && echo "https://${DOMAIN}/remote/" > "$URL_FILE"
       ;;
     ddns_https)
-      # Expose uhttpd HTTPS only on a custom high port (default 8443)
-      uci -q delete uhttpd.main.listen_https || true
-      uci -q add_list uhttpd.main.listen_https="0.0.0.0:${PORT}"
-      uci -q add_list uhttpd.main.listen_https="[::]:${PORT}"
-      uci -q commit uhttpd
-      /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
-
-      uci -q set firewall.be7000_remote_https=rule
-      uci -q set firewall.be7000_remote_https.name='Allow-BE7000-Remote-HTTPS'
-      uci -q set firewall.be7000_remote_https.src='wan'
-      uci -q set firewall.be7000_remote_https.proto='tcp'
-      uci -q set firewall.be7000_remote_https.dest_port="${PORT}"
-      uci -q set firewall.be7000_remote_https.target='ACCEPT'
-      uci -q commit firewall
-      /etc/init.d/firewall reload >/dev/null 2>&1 || true
-
+      cmd_open_ports "$PORT" "0" "2222" "1" "51820" >/dev/null
       [ -n "$DOMAIN" ] && echo "https://${DOMAIN}:${PORT}/remote/" > "$URL_FILE"
       ;;
     off)
-      disable_wan_port
+      disable_wan_ports
       /etc/init.d/cloudflared stop >/dev/null 2>&1 || true
       echo "" > "$URL_FILE"
       ;;
@@ -83,11 +142,18 @@ cmd_apply() {
 }
 
 cmd_status() {
-  printf '{"ok":true,"mode":"%s","url":"%s"}\n' "$CURRENT_MODE" "$CURRENT_URL"
+  pub_ip="$(get_public_ip)"
+  https_port="$(uci -q get firewall.be7000_remote_https.dest_port || echo '')"
+  ssh_port="$(uci -q get firewall.be7000_remote_ssh.src_dport || echo '')"
+  wg_port="$(uci -q get firewall.be7000_remote_wg.dest_port || echo '')"
+  printf '{"ok":true,"mode":"%s","url":"%s","public_ip":"%s","https_port":"%s","ssh_port":"%s","wg_port":"%s"}\n' \
+    "$CURRENT_MODE" "$CURRENT_URL" "$pub_ip" "$https_port" "$ssh_port" "$wg_port"
 }
 
 case "${1:-status}" in
-  status) cmd_status ;;
-  apply)  cmd_apply "${2:-tailscale}" "${3:-}" "${4:-}" "${5:-8443}" ;;
-  *) echo "Usage: $0 {status|apply <cloudflare|tailscale|ddns_https|off> [domain] [token] [port]}" >&2; exit 1 ;;
+  status)      cmd_status ;;
+  apply)       cmd_apply "${2:-ddns_https}" "${3:-}" "${4:-}" "${5:-8443}" ;;
+  open_ports)  cmd_open_ports "${2:-8443}" "${3:-0}" "${4:-2222}" "${5:-1}" "${6:-51820}" ;;
+  close_ports) disable_wan_ports; echo "off" > "$STATE_FILE"; echo '{"ok":true,"ports_closed":true}' ;;
+  *) echo "Usage: $0 {status|apply <mode> [domain] [token] [port]|open_ports [https] [open_ssh] [ssh] [open_wg] [wg]|close_ports}" >&2; exit 1 ;;
 esac

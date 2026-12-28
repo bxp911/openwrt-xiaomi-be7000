@@ -957,6 +957,43 @@ final class OpenWrtClient: ObservableObject {
         } catch { showToast(error.localizedDescription) }
     }
 
+    func openRemoteWANPorts(httpsPort: String, openSSH: Bool, sshPort: String, openWG: Bool, wgPort: String) async -> String? {
+        if config.demoMode {
+            let demoURL = "https://113.161.48.204:\(httpsPort)/remote/"
+            config.remoteHost = "https://113.161.48.204:\(httpsPort)"
+            saveConfig()
+            showToast("Demo: Đã mở Port WAN HTTPS :\(httpsPort)" + (openSSH ? " + SSH :\(sshPort)" : "") + (openWG ? " + WG :\(wgPort)" : ""))
+            return demoURL
+        }
+        do {
+            let res = try await callUbus(object: "be7000.remote", method: "open_ports", params: [
+                "https_port": httpsPort,
+                "open_ssh": openSSH ? 1 : 0,
+                "ssh_port": sshPort,
+                "open_wg": openWG ? 1 : 0,
+                "wg_port": wgPort
+            ])
+            let pubIP = (res["public_ip"] as? String) ?? ""
+            if !pubIP.isEmpty {
+                config.remoteHost = "https://\(pubIP):\(httpsPort)"
+                saveConfig()
+            }
+            showToast("Đã mở Port WAN truy cập từ xa (:\(httpsPort))!")
+            return (res["url"] as? String)
+        } catch {
+            showToast(error.localizedDescription)
+            return nil
+        }
+    }
+
+    func closeRemoteWANPorts() async {
+        if config.demoMode { showToast("Demo: Đã đóng toàn bộ Port WAN"); return }
+        do {
+            _ = try await callUbus(object: "be7000.remote", method: "close_ports")
+            showToast("Đã đóng toàn bộ Port WAN (Chỉ LAN)")
+        } catch { showToast(error.localizedDescription) }
+    }
+
     func showToast(_ message: String) {
         toastMessage = message
         Task {
