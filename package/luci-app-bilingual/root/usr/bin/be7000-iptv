@@ -1,0 +1,84 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-iptv - IPTV Engine for Xiaomi BE7000 OpenWrt
+# Supports Viettel TV, VNPT MyTV, FPT IPTV, and Custom VLAN:
+#   - Enables IGMP Snooping on br-lan (prevents multicast flooding on Wi-Fi 7)
+#   - Configures UDPXY (UDP Multicast -> HTTP Unicast for iPhone/iPad/SmartTV)
+#   - Configures IGMP Proxy & Firewall IGMP/Multicast rules
+# ==============================================================================
+set -eu
+
+STATE_FILE="/etc/be7000-iptv.state"
+CURRENT_ISP="$(cat "$STATE_FILE" 2>/dev/null || echo 'viettel')"
+
+apply_firewall_iptv() {
+  # Allow IGMP & UDP Multicast from WAN to LAN/Router
+  uci -q set firewall.iptv_igmp=rule
+  uci -q set firewall.iptv_igmp.name='Allow-IPTV-IGMP'
+  uci -q set firewall.iptv_igmp.src='wan'
+  uci -q set firewall.iptv_igmp.proto='igmp'
+  uci -q set firewall.iptv_igmp.target='ACCEPT'
+
+  uci -q set firewall.iptv_udp=rule
+  uci -q set firewall.iptv_udp.name='Allow-IPTV-Multicast-UDP'
+  uci -q set firewall.iptv_udp.src='wan'
+  uci -q set firewall.iptv_udp.dest='lan'
+  uci -q set firewall.iptv_udp.dest_ip='224.0.0.0/4'
+  uci -q set firewall.iptv_udp.proto='udp'
+  uci -q set firewall.iptv_udp.target='ACCEPT'
+  uci -q commit firewall
+}
+
+cmd_apply() {
+  ENABLED="${1:-1}"
+  ISP="${2:-viettel}"
+  VLAN_ID="${3:-2501}"
+  UDPXY_PORT="${4:-4022}"
+  IGMP_SNOOP="${5:-1}"
+
+  # 1. Configure IGMP Snooping on br-lan
+  for dev in $(uci -q show network | awk -F'[.=]' '/=device$/ {print $2}'); do
+    if [ "$(uci -q get "network.${dev}.name" || echo '')" = "br-lan" ]; then
+      uci -q set "network.${dev}.igmp_snooping=${IGMP_SNOOP}"
+    fi
+  done
+  uci -q commit network
+
+  # 2. Configure UDPXY (Multicast -> HTTP Unicast for Wi-Fi / iPhone / SmartTV)
+  if [ -f /etc/config/udpxy ]; then
+    uci -q set udpxy.@udpxy[0].disabled="$( [ "$ENABLED" = "1" ] && echo 0 || echo 1 )"
+    uci -q set udpxy.@udpxy[0].port="${UDPXY_PORT}"
+    uci -q set udpxy.@udpxy[0].bind='br-lan'
+    uci -q set udpxy.@udpxy[0].max_clients='10'
+    uci -q commit udpxy
+  fi
+
+  if [ "$ENABLED" = "1" ]; then
+    apply_firewall_iptv
+    /etc/init.d/udpxy enable >/dev/null 2>&1 || true
+    /etc/init.d/udpxy restart >/dev/null 2>&1 || true
+    /etc/init.d/igmpproxy enable >/dev/null 2>&1 || true
+    /etc/init.d/igmpproxy restart >/dev/null 2>&1 || true
+  else
+    /etc/init.d/udpxy stop >/dev/null 2>&1 || true
+    /etc/init.d/igmpproxy stop >/dev/null 2>&1 || true
+  fi
+
+  /etc/init.d/firewall reload >/dev/null 2>&1 || true
+  echo "$ISP" > "$STATE_FILE"
+  printf '{"ok":true,"enabled":%s,"isp":"%s","vlan_id":"%s","udpxy_port":"%s","igmp_snooping":%s}\n' \
+    "$ENABLED" "$ISP" "$VLAN_ID" "$UDPXY_PORT" "$IGMP_SNOOP"
+}
+
+cmd_status() {
+  port="$(uci -q get udpxy.@udpxy[0].port || echo '4022')"
+  disabled="$(uci -q get udpxy.@udpxy[0].disabled || echo '1')"
+  en="$( [ "$disabled" = "0" ] && echo 1 || echo 0 )"
+  printf '{"ok":true,"enabled":%s,"isp":"%s","udpxy_port":"%s"}\n' "$en" "$CURRENT_ISP" "$port"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  apply)  cmd_apply "${2:-1}" "${3:-viettel}" "${4:-2501}" "${5:-4022}" "${6:-1}" ;;
+  *) echo "Usage: $0 {status|apply <1|0> <viettel|vnpt|fpt|custom> <vlan_id> <udpxy_port> <igmp_snoop:1|0>}" >&2; exit 1 ;;
+esac

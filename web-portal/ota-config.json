@@ -1,0 +1,15 @@
+{
+  "ota_hub_version": "2.4.0",
+  "updated_at": "2026-12-28",
+  "web_version": "2.4.0",
+  "router_hotpatch_version": "2.4.0",
+  "ios_hotconfig_version": "2.4.0",
+  "notes_vi": "Nâng cấp Bộ lọc & Chặn Quảng Cáo Cao Cấp chuyên biệt TikTok (Pangle/Telemetry), Facebook/Meta (Audience Network/Pixel), Chặn QUIC 443 & Tên miền tùy chỉnh.",
+  "notes_en": "Upgraded Premium Ad-Blocking Engine with dedicated TikTok/Pangle, Facebook/Meta Audience Network, QUIC UDP 443 Anti-Bypass & Custom Domain rules.",
+  "adblock_lists_count": 12,
+  "iptv_presets": {
+    "viettel_vlan": "2501",
+    "vnpt_vlan": "12",
+    "fpt_vlan": "0"
+  }
+}

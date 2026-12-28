@@ -1,0 +1,98 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-agent - Autonomous Self-Healing & Optimization Router Agent
+# Runs on Xiaomi BE7000 OpenWrt:
+#   - Diagnoses WAN latency, RAM, CPU load, Wi-Fi, and calculates Health Score
+#   - Self-heals dropped WAN/DNS or high RAM (>85%) automatically in watchdog mode
+#   - Executes high-level intents from the iOS App & Web Portal
+# ==============================================================================
+set -eu
+
+LOG_FILE="/tmp/be7000-agent.log"
+STATE_FILE="/etc/be7000-agent.enabled"
+
+log_event() {
+  ts="$(date '+%Y-%m-%d %H:%M:%S')"
+  printf '[%s] %s\n' "$ts" "$1" >> "$LOG_FILE"
+  # Keep last 60 lines only
+  tail -n 60 "$LOG_FILE" > "${LOG_FILE}.tmp" 2>/dev/null && mv "${LOG_FILE}.tmp" "$LOG_FILE" || true
+}
+
+cmd_diagnose() {
+  ping_ms="$(ping -c 2 -W 1 1.1.1.1 2>/dev/null | awk -F'/' '/round-trip|rtt/ {print $5}' || echo '999')"
+  mem_total="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 1048576)"
+  mem_avail="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo 524288)"
+  mem_pct=$(( (mem_total - mem_avail) * 100 / (mem_total + 1) ))
+  load1="$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo '0.10')"
+  enabled="$(cat "$STATE_FILE" 2>/dev/null || echo '1')"
+
+  score=100
+  [ "$mem_pct" -gt 80 ] && score=$((score - 15))
+  if [ "$ping_ms" = "999" ]; then
+    score=$((score - 40))
+    wan_ok="false"
+  else
+    wan_ok="true"
+  fi
+
+  printf '{"ok":true,"watchdog_enabled":%s,"health_score":%s,"wan_ok":%s,"ping_ms":"%s","ram_pct":%s,"cpu_load":"%s"}\n' \
+    "$enabled" "$score" "$wan_ok" "$ping_ms" "$mem_pct" "$load1"
+}
+
+cmd_heal() {
+  log_event "Self-healing triggered: checking WAN, DNS, and RAM..."
+  sync && echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+  if ! ping -c 2 -W 2 1.1.1.1 >/dev/null 2>&1; then
+    log_event "WAN unreachable -> restarting dnsmasq & reloading WAN..."
+    /etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
+    ifup wan >/dev/null 2>&1 || true
+    echo '{"ok":true,"action":"restarted_wan_and_dns"}'
+  else
+    /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+    log_event "Network healthy; cleared RAM cache and refreshed DNS."
+    echo '{"ok":true,"action":"cleared_cache_and_refreshed_dns"}'
+  fi
+}
+
+cmd_watchdog_tick() {
+  enabled="$(cat "$STATE_FILE" 2>/dev/null || echo '1')"
+  [ "$enabled" = "1" ] || exit 0
+
+  # 1. Check RAM pressure (>85%)
+  mem_total="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 1048576)"
+  mem_avail="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo 524288)"
+  mem_pct=$(( (mem_total - mem_avail) * 100 / (mem_total + 1) ))
+  if [ "$mem_pct" -gt 85 ]; then
+    sync && echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    log_event "Auto-healed high RAM (${mem_pct}%) by freeing page cache."
+  fi
+
+  # 2. Check WAN connectivity
+  if ! ping -c 2 -W 2 1.1.1.1 >/dev/null 2>&1 && ! ping -c 2 -W 2 8.8.8.8 >/dev/null 2>&1; then
+    log_event "Watchdog detected WAN outage -> attempting auto-recovery (ifup wan)."
+    ifup wan >/dev/null 2>&1 || true
+    /etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
+  fi
+}
+
+cmd_set_watchdog() {
+  EN="${1:-1}"
+  echo "$EN" > "$STATE_FILE"
+  if [ "$EN" = "1" ]; then
+    /etc/init.d/be7000-agent enable >/dev/null 2>&1 || true
+    /etc/init.d/be7000-agent start >/dev/null 2>&1 || true
+    log_event "24/7 Autonomous Agent Watchdog ENABLED."
+  else
+    /etc/init.d/be7000-agent stop >/dev/null 2>&1 || true
+    log_event "24/7 Autonomous Agent Watchdog DISABLED."
+  fi
+  printf '{"ok":true,"watchdog_enabled":%s}\n' "$EN"
+}
+
+case "${1:-diagnose}" in
+  diagnose)     cmd_diagnose ;;
+  heal)         cmd_heal ;;
+  tick)         cmd_watchdog_tick ;;
+  set_watchdog) cmd_set_watchdog "${2:-1}" ;;
+  *) echo "Usage: $0 {diagnose|heal|tick|set_watchdog <1|0>}" >&2; exit 1 ;;
+esac

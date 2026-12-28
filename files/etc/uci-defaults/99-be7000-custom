@@ -1,0 +1,103 @@
+#!/bin/sh
+# ==============================================================================
+# 99-be7000-custom - First-boot UCI configuration for Xiaomi BE7000 OpenWrt
+# Configures Vietnam timezone, bilingual LuCI (auto EN/VI), Argon theme,
+# firewall flow offloading, Wi-Fi country VN, and NTP servers.
+# ==============================================================================
+
+# 1. System hostname, timezone (Vietnam ICT-7), and NTP
+uci -q batch <<'EOF'
+set system.@system[0].hostname='Xiaomi-BE7000'
+set system.@system[0].zonename='Asia/Ho Chi Minh'
+set system.@system[0].timezone='ICT-7'
+set system.ntp.enabled='1'
+set system.ntp.enable_server='1'
+delete system.ntp.server
+add_list system.ntp.server='0.vn.pool.ntp.org'
+add_list system.ntp.server='1.asia.pool.ntp.org'
+add_list system.ntp.server='time.cloudflare.com'
+add_list system.ntp.server='time.google.com'
+commit system
+EOF
+
+# 2. LuCI: Bilingual auto-detect (EN/VI) + Argon theme
+uci -q batch <<'EOF'
+set luci.main.lang='auto'
+set luci.languages.en='English'
+set luci.languages.vi='Tiếng Việt'
+commit luci
+EOF
+
+if [ -d /www/luci-static/argon ]; then
+  uci -q batch <<'EOF'
+set luci.main.mediaurlbase='/luci-static/argon'
+commit luci
+set argon.@global[0].mode='light'
+set argon.@global[0].primary='#8D6E63'
+set argon.@global[0].dark_primary='#C89B6E'
+set argon.@global[0].blur='10'
+set argon.@global[0].blur_dark='10'
+set argon.@global[0].transparency='0.25'
+set argon.@global[0].transparency_dark='0.45'
+set argon.@global[0].bing_background='0'
+commit argon
+EOF
+fi
+
+# 3. Firewall: Enable SYN flood protection & Software/Hardware Flow Offloading
+uci -q batch <<'EOF'
+set firewall.@defaults[0].synflood_protect='1'
+set firewall.@defaults[0].flow_offloading='1'
+set firewall.@defaults[0].flow_offloading_hw='1'
+commit firewall
+EOF
+
+# 4. Wireless: Set country code to VN and enable 4x4 MU-MIMO + Beamforming on all radios
+for radio in $(uci -q show wireless | awk -F'[.=]' '/=wifi-device$/ {print $2}'); do
+  uci -q set "wireless.${radio}.country=VN"
+  uci -q set "wireless.${radio}.he_su_beamformer=1"
+  uci -q set "wireless.${radio}.he_su_beamformee=1"
+  uci -q set "wireless.${radio}.he_mu_beamformer=1"
+  uci -q set "wireless.${radio}.he_mu_edca=1"
+  uci -q set "wireless.${radio}.vht_su_beamformer=1"
+  uci -q set "wireless.${radio}.vht_mu_beamformer=1"
+done
+uci -q commit wireless
+
+# 5. USB Auto-mount via fstab (anon_mount)
+uci -q batch <<'EOF'
+set fstab.@global[0].anon_mount='1'
+set fstab.@global[0].auto_mount='1'
+commit fstab
+EOF
+
+# 6. Ensure uhttpd /ubus JSON-RPC + CORS are enabled for iOS App & Remote Web Portal
+uci -q batch <<'EOF'
+set uhttpd.main.ubus_prefix='/ubus'
+set uhttpd.main.ubus_cors='1'
+set uhttpd.main.rfc1918_filter='0'
+set uhttpd.main.redirect_https='0'
+commit uhttpd
+EOF
+
+# Ensure rpcd root login has full read/write access for iOS App & Web ubus calls
+uci -q batch <<'EOF'
+set rpcd.@login[0].username='root'
+set rpcd.@login[0].password='$p$root'
+delete rpcd.@login[0].read
+add_list rpcd.@login[0].read='*'
+delete rpcd.@login[0].write
+add_list rpcd.@login[0].write='*'
+commit rpcd
+EOF
+
+# Enable TurboNet v2.0 boot service if present
+[ -x /etc/init.d/be7000-turbo ] && /etc/init.d/be7000-turbo enable
+
+# Schedule daily 04:00 AM Firmware OTA check on router
+mkdir -p /etc/crontabs
+grep -q "be7000-ota" /etc/crontabs/root 2>/dev/null || \
+  echo "0 4 * * * /usr/bin/be7000-ota check >/tmp/be7000-ota-latest.json 2>&1" >> /etc/crontabs/root
+/etc/init.d/cron enable >/dev/null 2>&1 || true
+
+exit 0

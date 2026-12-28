@@ -1,0 +1,44 @@
+{
+	"luci-app-bilingual": {
+		"description": "Grant access to Bilingual EN/VI switcher, Cafe Sua theme, OTA updater, and iOS ubus controls",
+		"read": {
+			"ubus": {
+				"system": [ "board", "info" ],
+				"network.wireless": [ "status" ],
+				"network.interface": [ "dump" ],
+				"luci-rpc": [ "getDHCPLeases", "getWirelessDevices", "getNetworkDevices" ],
+				"rc": [ "list" ],
+				"be7000.ota": [ "check" ],
+				"be7000.wifiuser": [ "list" ],
+				"be7000.turbo": [ "status", "benchmark" ],
+				"be7000.bandmode": [ "status" ],
+				"be7000.mesh": [ "status" ],
+				"be7000.iptv": [ "status" ],
+				"be7000.remote": [ "status" ],
+				"be7000.agent": [ "diagnose" ],
+				"be7000.nfc": [ "status" ],
+				"be7000.adblock": [ "status" ]
+			},
+			"uci": [ "luci", "argon", "wireless", "network", "bilingual", "udpxy" ]
+		},
+		"write": {
+			"ubus": {
+				"system": [ "reboot" ],
+				"rc": [ "init" ],
+				"be7000.ota": [ "upgrade", "hotpatch" ],
+				"be7000.wifiuser": [ "add", "delete" ],
+				"be7000.turbo": [ "apply", "mumimo" ],
+				"be7000.sync": [ "clone_wifi", "add_lease" ],
+				"be7000.bandmode": [ "apply" ],
+				"be7000.mesh": [ "apply" ],
+				"be7000.iptv": [ "apply" ],
+				"be7000.setup": [ "apply" ],
+				"be7000.remote": [ "apply" ],
+				"be7000.agent": [ "heal", "set_watchdog" ],
+				"be7000.nfc": [ "sync" ],
+				"be7000.adblock": [ "apply" ]
+			},
+			"uci": [ "luci", "argon", "wireless", "bilingual", "dhcp", "udpxy", "firewall" ]
+		}
+	}
+}

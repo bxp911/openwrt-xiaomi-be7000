@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="cafeBg" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3E2723"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#C89B6E"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="118" fill="url(#cafeBg)" stroke="#F3E3D0" stroke-width="6"/>
+  <g fill="none" stroke="#FFF8F0" stroke-width="11" stroke-linecap="round">
+    <path d="M98 134 A42 42 0 0 1 158 134"/>
+    <path d="M78 114 A70 70 0 0 1 178 114"/>
+    <path d="M58 94 A98 98 0 0 1 198 94"/>
+  </g>
+  <g transform="translate(128 176) rotate(-20)">
+    <ellipse cx="0" cy="0" rx="22" ry="15" fill="#FFF8F0"/>
+    <path d="M-16 -1 C-4 7, 4 -7, 16 1" fill="none" stroke="#5D4037" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,110 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-ota - OpenWrt Firmware OTA Updater for Xiaomi BE7000
+# Checks GitHub Releases ota-manifest.json, verifies SHA-256, and runs sysupgrade.
+# ==============================================================================
+set -eu
+
+OTA_URL="$(uci -q get bilingual.ota.manifest_url || echo 'https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/ota-manifest.json')"
+CURRENT_VERSION="$(cat /etc/be7000-version 2>/dev/null || echo '1.0.0')"
+TMP_MANIFEST="/tmp/be7000-ota-manifest.json"
+TMP_FIRMWARE="/tmp/be7000-sysupgrade.bin"
+
+json_get() {
+  # Minimal POSIX JSON string extractor for flat keys
+  sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$TMP_MANIFEST" | head -n 1
+}
+
+fetch_manifest() {
+  curl -fsSL --connect-timeout 10 --max-time 20 "$OTA_URL" -o "$TMP_MANIFEST"
+}
+
+cmd_check() {
+  if ! fetch_manifest; then
+    printf '{"ok":false,"error":"Cannot reach OTA server","current_version":"%s","manifest_url":"%s"}\n' "$CURRENT_VERSION" "$OTA_URL"
+    exit 1
+  fi
+
+  LATEST_VER="$(json_get version)"
+  FW_URL="$(json_get sysupgrade_url)"
+  FW_SHA="$(json_get sha256)"
+  NOTES="$(json_get notes)"
+  UPDATE_AVAIL="false"
+  if [ -n "$LATEST_VER" ] && [ "$LATEST_VER" != "$CURRENT_VERSION" ]; then
+    UPDATE_AVAIL="true"
+  fi
+
+  printf '{"ok":true,"current_version":"%s","latest_version":"%s","update_available":%s,"sysupgrade_url":"%s","sha256":"%s","notes":"%s"}\n' \
+    "$CURRENT_VERSION" "${LATEST_VER:-$CURRENT_VERSION}" "$UPDATE_AVAIL" "$FW_URL" "$FW_SHA" "$NOTES"
+}
+
+cmd_upgrade() {
+  KEEP_SETTINGS="${1:-1}"
+  fetch_manifest
+  FW_URL="$(json_get sysupgrade_url)"
+  FW_SHA="$(json_get sha256)"
+
+  if [ -z "$FW_URL" ]; then
+    echo '{"ok":false,"error":"Missing sysupgrade_url in manifest"}'
+    exit 1
+  fi
+
+  rm -f "$TMP_FIRMWARE"
+  curl -fsSL --connect-timeout 15 --max-time 300 "$FW_URL" -o "$TMP_FIRMWARE"
+
+  if [ -n "$FW_SHA" ]; then
+    ACTUAL_SHA="$(sha256sum "$TMP_FIRMWARE" | awk '{print $1}')"
+    if [ "$ACTUAL_SHA" != "$FW_SHA" ]; then
+      rm -f "$TMP_FIRMWARE"
+      printf '{"ok":false,"error":"SHA-256 mismatch","expected":"%s","actual":"%s"}\n' "$FW_SHA" "$ACTUAL_SHA"
+      exit 1
+    fi
+  fi
+
+  if ! sysupgrade -T "$TMP_FIRMWARE" >/dev/null 2>&1; then
+    rm -f "$TMP_FIRMWARE"
+    echo '{"ok":false,"error":"sysupgrade image validation failed"}'
+    exit 1
+  fi
+
+  echo '{"ok":true,"status":"upgrading"}'
+  if [ "$KEEP_SETTINGS" = "0" ]; then
+    (sleep 2 && sysupgrade -n "$TMP_FIRMWARE") >/dev/null 2>&1 &
+  else
+    (sleep 2 && sysupgrade -v "$TMP_FIRMWARE") >/dev/null 2>&1 &
+  fi
+}
+
+cmd_hotpatch() {
+  # Zero-reboot live hot-patch OTA for scripts, rpcd plugins, LuCI UI & Remote Web Portal
+  HOTPATCH_URL="$(uci -q get bilingual.ota.hotpatch_url || echo 'https://be7000-cafe-web.vercel.app/be7000-hotpatch.tar.gz')"
+  TMP_PATCH="/tmp/be7000-hotpatch.tar.gz"
+  rm -f "$TMP_PATCH"
+  if ! curl -fsSL --connect-timeout 10 --max-time 30 "$HOTPATCH_URL" -o "$TMP_PATCH"; then
+    printf '{"ok":false,"error":"Cannot download hotpatch from %s"}\n' "$HOTPATCH_URL"
+    exit 1
+  fi
+  tar -xzf "$TMP_PATCH" -C / >/dev/null 2>&1
+  rm -f "$TMP_PATCH"
+  chmod +x /usr/bin/be7000-* /usr/libexec/rpcd/be7000.* 2>/dev/null || true
+  rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
+  /etc/init.d/rpcd restart >/dev/null 2>&1 || true
+  /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+  echo '{"ok":true,"status":"hotpatched_live_no_reboot"}'
+}
+
+case "${1:-check}" in
+  check)
+    cmd_check
+    ;;
+  upgrade)
+    cmd_upgrade "${2:-1}"
+    ;;
+  hotpatch)
+    cmd_hotpatch
+    ;;
+  *)
+    echo "Usage: $0 {check|upgrade [keep_settings:1|0]|hotpatch}" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,220 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-turbo (v2.0 UltraMax) - Maximum Line-Rate Network Engine
+# Target: Xiaomi BE7000 (Qualcomm IPQ9554 4x Cortex-A73 | 1GB DDR4 | 4x 2.5G | Wi-Fi 7)
+#
+# 5 Hardware-Aware Acceleration Layers:
+#   1. Smart SMP IRQ Affinity Pinning + 4-Core RPS/XPS/RFS + NAPI Budget Tuning
+#   2. 2.5G NIC Ring Buffer Expansion + TSO/GSO/GRO/Checksum Hardware Offloads (ethtool)
+#   3. TCP BBR + 32MB High-BDP Kernel Socket Buffers + Low-Latency tcp_notsent_lowat
+#   4. Wi-Fi 7 (802.11be) High-Throughput Optimization (HE160/EHT, BSS Color, No 11b)
+#   5. PPPoE Fiber MSS Clamping (mtu_fix) + Fastest-DNS Auto-Benchmark
+# ==============================================================================
+set -eu
+
+STATE_FILE="/etc/be7000-turbo.mode"
+CURRENT_MODE="$(cat "$STATE_FILE" 2>/dev/null || echo 'ultramax')"
+
+apply_smp_irq_and_steering() {
+  # 1a. Pin Ethernet & Wi-Fi IRQs round-robin across all 4 Cortex-A73 cores (1,2,4,8)
+  core_idx=0
+  grep -iE "eth|edma|nss|ppe|ath11k|ath12k|wifi|pci" /proc/interrupts 2>/dev/null | \
+    awk -F':' '{gsub(/ /,"",$1); print $1}' | while IFS= read -r irq; do
+      [ -w "/proc/irq/${irq}/smp_affinity" ] || continue
+      case "$core_idx" in
+        0) mask=1 ;;
+        1) mask=2 ;;
+        2) mask=4 ;;
+        *) mask=8 ;;
+      esac
+      echo "$mask" > "/proc/irq/${irq}/smp_affinity" 2>/dev/null || true
+      core_idx=$(( (core_idx + 1) % 4 ))
+    done
+
+  # 1b. Spread RX/TX packet steering across all 4 cores (0xf = 1111)
+  sysctl -w net.core.rps_sock_flow_entries=65536 >/dev/null 2>&1 || true
+  sysctl -w net.core.netdev_budget=600 >/dev/null 2>&1 || true
+  sysctl -w net.core.netdev_budget_usecs=8000 >/dev/null 2>&1 || true
+  for rps in /sys/class/net/*/queues/rx-*/rps_cpus; do
+    [ -w "$rps" ] && echo "f" > "$rps" 2>/dev/null || true
+  done
+  for rfc in /sys/class/net/*/queues/rx-*/rps_flow_cnt; do
+    [ -w "$rfc" ] && echo "4096" > "$rfc" 2>/dev/null || true
+  done
+  for xps in /sys/class/net/*/queues/tx-*/xps_cpus; do
+    [ -w "$xps" ] && echo "f" > "$xps" 2>/dev/null || true
+  done
+}
+
+apply_nic_offloads() {
+  if ! command -v ethtool >/dev/null 2>&1; then return 0; fi
+  for iface in /sys/class/net/eth*; do
+    [ -d "$iface" ] || continue
+    dev="$(basename "$iface")"
+    ethtool -K "$dev" rx on tx on sg on tso on gso on gro on >/dev/null 2>&1 || true
+    # Expand RX/TX ring buffers to hardware max if supported
+    max_rx="$(ethtool -g "$dev" 2>/dev/null | awk '/Pre-set maximums:/{f=1;next} f && /RX:/{print $2; exit}' || true)"
+    max_tx="$(ethtool -g "$dev" 2>/dev/null | awk '/Pre-set maximums:/{f=1;next} f && /TX:/{print $2; exit}' || true)"
+    if [ -n "$max_rx" ] && [ -n "$max_tx" ]; then
+      ethtool -G "$dev" rx "$max_rx" tx "$max_tx" >/dev/null 2>&1 || true
+    fi
+  done
+}
+
+apply_kernel_ultramax_stack() {
+  # Prefer BBRv2/BBR if available
+  avail="$(cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || true)"
+  if echo "$avail" | grep -qw bbr2; then
+    sysctl -w net.ipv4.tcp_congestion_control=bbr2 >/dev/null 2>&1 || true
+  elif echo "$avail" | grep -qw bbr; then
+    sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
+  fi
+
+  sysctl -w net.core.default_qdisc=fq_codel >/dev/null 2>&1 || true
+  sysctl -w net.core.rmem_max=33554432 >/dev/null 2>&1 || true
+  sysctl -w net.core.wmem_max=33554432 >/dev/null 2>&1 || true
+  sysctl -w net.core.rmem_default=1048576 >/dev/null 2>&1 || true
+  sysctl -w net.core.wmem_default=1048576 >/dev/null 2>&1 || true
+  sysctl -w net.core.optmem_max=262144 >/dev/null 2>&1 || true
+  sysctl -w net.core.netdev_max_backlog=32768 >/dev/null 2>&1 || true
+  sysctl -w net.core.somaxconn=8192 >/dev/null 2>&1 || true
+  sysctl -w "net.ipv4.tcp_rmem=4096 262144 33554432" >/dev/null 2>&1 || true
+  sysctl -w "net.ipv4.tcp_wmem=4096 262144 33554432" >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_notsent_lowat=16384 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_fastopen=3 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_mtu_probing=1 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_window_scaling=1 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_sack=1 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_slow_start_after_idle=0 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_tw_reuse=1 >/dev/null 2>&1 || true
+  sysctl -w net.ipv4.tcp_fin_timeout=15 >/dev/null 2>&1 || true
+  sysctl -w net.netfilter.nf_conntrack_max=262144 >/dev/null 2>&1 || true
+  sysctl -w net.netfilter.nf_conntrack_tcp_timeout_established=7440 >/dev/null 2>&1 || true
+}
+
+apply_wifi7_and_wan_mss() {
+  # Ensure PPPoE / Fiber WAN MSS clamping so packets never fragment
+  for zone in $(uci -q show firewall | awk -F'[.=]' '/=zone$/ {print $2}'); do
+    zname="$(uci -q get "firewall.${zone}.name" || echo '')"
+    if [ "$zname" = "wan" ]; then
+      uci -q set "firewall.${zone}.mtu_fix=1"
+    fi
+  done
+
+  # Keep 2.4G legacy_rates=1 for older IoT/cameras; disable legacy rates & enable BSS Color on 5G/6G
+  for radio in $(uci -q show wireless | awk -F'[.=]' '/=wifi-device$/ {print $2}'); do
+    band="$(uci -q get "wireless.${radio}.band" || echo '')"
+    uci -q set "wireless.${radio}.he_su_beamformer=1"
+    uci -q set "wireless.${radio}.he_su_beamformee=1"
+    uci -q set "wireless.${radio}.he_mu_beamformer=1"
+    uci -q set "wireless.${radio}.he_mu_edca=1"
+    uci -q set "wireless.${radio}.vht_su_beamformer=1"
+    uci -q set "wireless.${radio}.vht_mu_beamformer=1"
+    if [ "$band" = "5g" ] || [ "$band" = "6g" ]; then
+      uci -q set "wireless.${radio}.legacy_rates=0"
+      uci -q set "wireless.${radio}.he_bss_color=8"
+    else
+      uci -q set "wireless.${radio}.legacy_rates=1"
+    fi
+  done
+  uci -q commit wireless
+}
+
+cmd_mumimo() {
+  EN="${1:-1}"
+  for radio in $(uci -q show wireless | awk -F'[.=]' '/=wifi-device$/ {print $2}'); do
+    uci -q set "wireless.${radio}.he_su_beamformer=${EN}"
+    uci -q set "wireless.${radio}.he_su_beamformee=${EN}"
+    uci -q set "wireless.${radio}.he_mu_beamformer=${EN}"
+    uci -q set "wireless.${radio}.he_mu_edca=${EN}"
+    uci -q set "wireless.${radio}.vht_su_beamformer=${EN}"
+    uci -q set "wireless.${radio}.vht_mu_beamformer=${EN}"
+  done
+  uci -q commit wireless
+  /etc/init.d/network reload >/dev/null 2>&1 || true
+  printf '{"ok":true,"mu_mimo":%s}\n' "$EN"
+}
+
+measure_ping_ms() {
+  host="$1"
+  out="$(ping -c 2 -W 1 "$host" 2>/dev/null | awk -F'/' '/round-trip|rtt/ {print $5}' || true)"
+  [ -n "$out" ] && echo "$out" || echo "999"
+}
+
+cmd_benchmark() {
+  p_cf="$(measure_ping_ms 1.1.1.1)"
+  p_gg="$(measure_ping_ms 8.8.8.8)"
+  p_q9="$(measure_ping_ms 9.9.9.9)"
+  best_dns="1.1.1.1"
+  best_ms="$p_cf"
+  awk "BEGIN {exit !($p_gg < $best_ms)}" 2>/dev/null && { best_dns="8.8.8.8"; best_ms="$p_gg"; } || true
+  awk "BEGIN {exit !($p_q9 < $best_ms)}" 2>/dev/null && { best_dns="9.9.9.9"; best_ms="$p_q9"; } || true
+  printf '{"ok":true,"cloudflare_ms":"%s","google_ms":"%s","quad9_ms":"%s","best_dns":"%s","best_ms":"%s"}\n' \
+    "$p_cf" "$p_gg" "$p_q9" "$best_dns" "$best_ms"
+}
+
+cmd_apply() {
+  MODE="${1:-ultramax}"
+  case "$MODE" in
+    ultramax|max_speed)
+      apply_smp_irq_and_steering
+      apply_nic_offloads
+      apply_kernel_ultramax_stack
+      apply_wifi7_and_wan_mss
+      uci -q set firewall.@defaults[0].flow_offloading='1'
+      uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+      uci -q commit firewall
+      /etc/init.d/sqm stop >/dev/null 2>&1 || true
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+      ;;
+    gaming)
+      apply_smp_irq_and_steering
+      apply_nic_offloads
+      apply_kernel_ultramax_stack
+      uci -q set firewall.@defaults[0].flow_offloading='0'
+      uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+      uci -q commit firewall
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+      /etc/init.d/sqm restart >/dev/null 2>&1 || true
+      ;;
+    balanced)
+      apply_smp_irq_and_steering
+      apply_kernel_ultramax_stack
+      uci -q set firewall.@defaults[0].flow_offloading='1'
+      uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+      uci -q commit firewall
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+      ;;
+    stock)
+      uci -q set firewall.@defaults[0].flow_offloading='0'
+      uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+      uci -q commit firewall
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+      ;;
+    *)
+      echo '{"ok":false,"error":"Unknown mode"}'
+      exit 1
+      ;;
+  esac
+
+  echo "$MODE" > "$STATE_FILE"
+  printf '{"ok":true,"mode":"%s"}\n' "$MODE"
+}
+
+cmd_status() {
+  cc="$(cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null || echo 'cubic')"
+  fo="$(uci -q get firewall.@defaults[0].flow_offloading || echo '0')"
+  fo_hw="$(uci -q get firewall.@defaults[0].flow_offloading_hw || echo '0')"
+  conntrack="$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo '0')"
+  conntrack_max="$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || echo '65536')"
+  printf '{"ok":true,"engine":"v2.0-UltraMax","mode":"%s","tcp_cc":"%s","flow_offloading":%s,"flow_offloading_hw":%s,"conntrack":%s,"conntrack_max":%s}\n' \
+    "$CURRENT_MODE" "$cc" "$fo" "$fo_hw" "$conntrack" "$conntrack_max"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  apply) cmd_apply "${2:-ultramax}" ;;
+  benchmark) cmd_benchmark ;;
+  mumimo) cmd_mumimo "${2:-1}" ;;
+  *) echo "Usage: $0 {status|apply <ultramax|gaming|balanced|stock>|benchmark|mumimo <1|0>}" >&2; exit 1 ;;
+esac

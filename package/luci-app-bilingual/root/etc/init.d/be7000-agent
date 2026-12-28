@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+# ==============================================================================
+# /etc/init.d/be7000-agent - 24/7 Autonomous Router Watchdog Daemon
+# ==============================================================================
+
+START=98
+STOP=10
+USE_PROCD=1
+
+start_service() {
+  procd_open_instance
+  procd_set_param command /bin/sh -c 'while true; do /usr/bin/be7000-agent tick; sleep 180; done'
+  procd_set_param respawn
+  procd_close_instance
+}

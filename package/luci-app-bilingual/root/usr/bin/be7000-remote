@@ -1,0 +1,93 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-remote - Secure Remote Web Access Gateway for Xiaomi BE7000
+# Modes:
+#   1. cloudflare : Cloudflare Tunnel (Zero port-forward, bypasses CGNAT, HTTPS)
+#   2. tailscale  : Tailscale Serve HTTPS (Private MagicDNS SSL, bypasses CGNAT)
+#   3. ddns_https : Custom WAN HTTPS port (e.g. 8443) + uhttpd SSL + Firewall rule
+#   4. off        : Disable all external WAN web access (LAN-only)
+# ==============================================================================
+set -eu
+
+STATE_FILE="/etc/be7000-remote.state"
+URL_FILE="/etc/be7000-remote.url"
+CURRENT_MODE="$(cat "$STATE_FILE" 2>/dev/null || echo 'tailscale')"
+CURRENT_URL="$(cat "$URL_FILE" 2>/dev/null || echo '')"
+
+disable_wan_port() {
+  uci -q delete firewall.be7000_remote_https || true
+  uci -q commit firewall
+  /etc/init.d/firewall reload >/dev/null 2>&1 || true
+}
+
+cmd_apply() {
+  MODE="${1:-tailscale}"
+  DOMAIN="${2:-}"
+  TOKEN="${3:-}"
+  PORT="${4:-8443}"
+
+  case "$MODE" in
+    cloudflare)
+      disable_wan_port
+      if [ -n "$TOKEN" ]; then
+        uci -q set cloudflared.config.enabled='1'
+        uci -q set cloudflared.config.token="${TOKEN}"
+        uci -q commit cloudflared
+        /etc/init.d/cloudflared enable >/dev/null 2>&1 || true
+        /etc/init.d/cloudflared restart >/dev/null 2>&1 || true
+      fi
+      [ -n "$DOMAIN" ] && echo "https://${DOMAIN}/remote/" > "$URL_FILE"
+      ;;
+    tailscale)
+      disable_wan_port
+      /etc/init.d/tailscale enable >/dev/null 2>&1 || true
+      /etc/init.d/tailscale start >/dev/null 2>&1 || true
+      if command -v tailscale >/dev/null 2>&1; then
+        tailscale serve --bg https / http://127.0.0.1:80 >/dev/null 2>&1 || true
+      fi
+      [ -n "$DOMAIN" ] && echo "https://${DOMAIN}/remote/" > "$URL_FILE"
+      ;;
+    ddns_https)
+      # Expose uhttpd HTTPS only on a custom high port (default 8443)
+      uci -q delete uhttpd.main.listen_https || true
+      uci -q add_list uhttpd.main.listen_https="0.0.0.0:${PORT}"
+      uci -q add_list uhttpd.main.listen_https="[::]:${PORT}"
+      uci -q commit uhttpd
+      /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+
+      uci -q set firewall.be7000_remote_https=rule
+      uci -q set firewall.be7000_remote_https.name='Allow-BE7000-Remote-HTTPS'
+      uci -q set firewall.be7000_remote_https.src='wan'
+      uci -q set firewall.be7000_remote_https.proto='tcp'
+      uci -q set firewall.be7000_remote_https.dest_port="${PORT}"
+      uci -q set firewall.be7000_remote_https.target='ACCEPT'
+      uci -q commit firewall
+      /etc/init.d/firewall reload >/dev/null 2>&1 || true
+
+      [ -n "$DOMAIN" ] && echo "https://${DOMAIN}:${PORT}/remote/" > "$URL_FILE"
+      ;;
+    off)
+      disable_wan_port
+      /etc/init.d/cloudflared stop >/dev/null 2>&1 || true
+      echo "" > "$URL_FILE"
+      ;;
+    *)
+      echo '{"ok":false,"error":"Unknown remote mode"}'
+      exit 1
+      ;;
+  esac
+
+  echo "$MODE" > "$STATE_FILE"
+  url_now="$(cat "$URL_FILE" 2>/dev/null || echo '')"
+  printf '{"ok":true,"mode":"%s","url":"%s","port":"%s"}\n' "$MODE" "$url_now" "$PORT"
+}
+
+cmd_status() {
+  printf '{"ok":true,"mode":"%s","url":"%s"}\n' "$CURRENT_MODE" "$CURRENT_URL"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  apply)  cmd_apply "${2:-tailscale}" "${3:-}" "${4:-}" "${5:-8443}" ;;
+  *) echo "Usage: $0 {status|apply <cloudflare|tailscale|ddns_https|off> [domain] [token] [port]}" >&2; exit 1 ;;
+esac

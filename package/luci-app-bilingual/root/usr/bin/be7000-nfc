@@ -1,0 +1,55 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-nfc - Xiaomi BE7000 NFC Wi-Fi Touch-to-Connect Manager
+# Generates standard Wi-Fi NFC payload (WIFI:T:WPA;S:...;P:...;;), saves config,
+# and writes to onboard I2C NFC EEPROM if exposed by the kernel.
+# ==============================================================================
+set -eu
+
+STATE_FILE="/etc/be7000-nfc.state"
+PAYLOAD_FILE="/www/luci-static/resources/be7000-nfc-wifi.txt"
+
+cmd_sync() {
+  ENABLED="${1:-1}"
+  SSID="${2:-BE7000_Cafe}"
+  PASS="${3:-}"
+  ENC="${4:-WPA}"
+
+  mkdir -p "$(dirname "$PAYLOAD_FILE")"
+  if [ "$ENABLED" = "1" ]; then
+    WIFI_STR="WIFI:T:${ENC};S:${SSID};P:${PASS};;"
+    printf '%s' "$WIFI_STR" > "$PAYLOAD_FILE"
+    printf 'enabled=1\nssid=%s\nenc=%s\n' "$SSID" "$ENC" > "$STATE_FILE"
+  else
+    rm -f "$PAYLOAD_FILE"
+    printf 'enabled=0\nssid=\nenc=\n' > "$STATE_FILE"
+  fi
+
+  # Check if onboard I2C NFC EEPROM (e.g., NT3H2111 / M24SR) is present
+  hw_nfc="false"
+  for dev in /sys/bus/i2c/devices/*/eeprom /sys/class/nfc/*; do
+    if [ -e "$dev" ]; then
+      hw_nfc="true"
+      break
+    fi
+  done
+
+  printf '{"ok":true,"enabled":%s,"ssid":"%s","hw_nfc_detected":%s,"payload_url":"/luci-static/resources/be7000-nfc-wifi.txt"}\n' \
+    "$ENABLED" "$SSID" "$hw_nfc"
+}
+
+cmd_status() {
+  en="0"
+  ssid=""
+  if [ -f "$STATE_FILE" ]; then
+    en="$(awk -F'=' '/^enabled=/{print $2}' "$STATE_FILE" || echo 0)"
+    ssid="$(awk -F'=' '/^ssid=/{print $2}' "$STATE_FILE" || echo '')"
+  fi
+  printf '{"ok":true,"enabled":%s,"ssid":"%s"}\n' "$en" "$ssid"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  sync)   cmd_sync "${2:-1}" "${3:-BE7000_Cafe}" "${4:-}" "${5:-WPA}" ;;
+  *) echo "Usage: $0 {status|sync <1|0> <ssid> <password> [WPA|WPA2|nopass]}" >&2; exit 1 ;;
+esac

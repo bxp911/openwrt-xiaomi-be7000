@@ -1,0 +1,28 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.ota - ubus RPC backend for Web LuCI & iOS App OTA
+# Methods:
+#   ubus call be7000.ota check
+#   ubus call be7000.ota upgrade '{"keep_settings":1}'
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"check":{},"upgrade":{"keep_settings":1},"hotpatch":{}}'
+    ;;
+  call)
+    case "$2" in
+      check)
+        /usr/bin/be7000-ota check
+        ;;
+      upgrade)
+        read -r input
+        keep="$(echo "$input" | sed -n 's/.*"keep_settings"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        /usr/bin/be7000-ota upgrade "${keep:-1}"
+        ;;
+      hotpatch)
+        /usr/bin/be7000-ota hotpatch
+        ;;
+    esac
+    ;;
+esac

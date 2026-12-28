@@ -1,0 +1,22 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.remote - ubus RPC backend for Remote Web Gateway
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"status":{},"apply":{"mode":"str","domain":"str","token":"str","port":"str"}}'
+    ;;
+  call)
+    case "$2" in
+      status)
+        /usr/bin/be7000-remote status
+        ;;
+      apply)
+        read -r input
+        get_s() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+        /usr/bin/be7000-remote apply "$(get_s mode)" "$(get_s domain)" "$(get_s token)" "$(get_s port)"
+        ;;
+    esac
+    ;;
+esac

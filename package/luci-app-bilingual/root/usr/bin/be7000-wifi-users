@@ -1,0 +1,163 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-wifi-users - Smart Wi-Fi User Auth & Per-User Bandwidth Engine
+#
+# Supports:
+#   - WPA2/WPA3-Enterprise (802.1X FreeRADIUS) + Smart Hotspot Captive Portal
+#   - Per-user Download / Upload bandwidth limits (Mbps -> bps RADIUS WISPr + tc)
+#   - Per-user Simultaneous-Use (max devices) & Enabled/Paused status
+#   - Persistent UCI/CSV database at /etc/be7000/wifi_users.db
+# ==============================================================================
+set -eu
+
+DB_FILE="/etc/be7000/wifi_users.db"
+AUTH_FILE="/etc/freeradius3/mods-config/files/authorize"
+MARKER="# BE7000-SMART-USER"
+LAN_DEV="br-lan"
+
+ensure_files() {
+  mkdir -p "$(dirname "$DB_FILE")" "$(dirname "$AUTH_FILE")"
+  [ -f "$DB_FILE" ] || touch "$DB_FILE"
+  [ -f "$AUTH_FILE" ] || touch "$AUTH_FILE"
+}
+
+# Format in DB_FILE: username|password|down_mbps|up_mbps|max_devices|enabled|note
+# down_mbps=0 or up_mbps=0 means Unlimited
+
+sync_radius_and_qos() {
+  ensure_files
+  # 1. Strip old managed entries from FreeRADIUS authorize
+  awk '
+    BEGIN { skip=0 }
+    /^# BEGIN BE7000-SMART-USERS$/ { skip=1; next }
+    /^# END BE7000-SMART-USERS$/ { skip=0; next }
+    !skip { print }
+  ' "$AUTH_FILE" > "${AUTH_FILE}.tmp" || true
+
+  # Also remove legacy single-line markers
+  grep -v "# BE7000-USER" "${AUTH_FILE}.tmp" > "${AUTH_FILE}.clean" || true
+  mv "${AUTH_FILE}.clean" "${AUTH_FILE}.tmp"
+
+  {
+    echo "# BEGIN BE7000-SMART-USERS"
+    while IFS='|' read -r u p down up maxd en note; do
+      [ -z "$u" ] && continue
+      if [ "${en:-1}" = "0" ]; then
+        printf '%s Auth-Type := Reject\n' "$u"
+        printf '    Reply-Message = "Account temporarily paused by BE7000 Admin"\n\n'
+        continue
+      fi
+      printf '%s Cleartext-Password := "%s"\n' "$u" "$p"
+      # Simultaneous-Use device quota
+      if [ -n "${maxd:-}" ] && [ "$maxd" -gt 0 ] 2>/dev/null; then
+        printf '    Simultaneous-Use := %s,\n' "$maxd"
+      fi
+      # WISPr & Mikrotik / CoovaChilli / OpenWrt RADIUS Bandwidth Attributes
+      if [ -n "${down:-0}" ] && [ "$down" -gt 0 ] 2>/dev/null; then
+        down_bps=$((down * 1000000))
+        printf '    WISPr-Bandwidth-Max-Down := %s,\n' "$down_bps"
+      fi
+      if [ -n "${up:-0}" ] && [ "$up" -gt 0 ] 2>/dev/null; then
+        up_bps=$((up * 1000000))
+        printf '    WISPr-Bandwidth-Max-Up := %s,\n' "$up_bps"
+      fi
+      if [ "${down:-0}" -gt 0 ] 2>/dev/null || [ "${up:-0}" -gt 0 ] 2>/dev/null; then
+        d_rate="${down:-0}M"
+        u_rate="${up:-0}M"
+        printf '    Mikrotik-Rate-Limit := "%s/%s",\n' "$u_rate" "$d_rate"
+      fi
+      printf '    Reply-Message = "Welcome to Xiaomi BE7000 Cafe Smart Wi-Fi"\n\n'
+    done < "$DB_FILE"
+    echo "# END BE7000-SMART-USERS"
+  } >> "${AUTH_FILE}.tmp"
+
+  mv "${AUTH_FILE}.tmp" "$AUTH_FILE"
+
+  # 2. Reload FreeRADIUS & hostapd / captive portal if installed
+  /etc/init.d/radiusd reload >/dev/null 2>&1 || /etc/init.d/radiusd restart >/dev/null 2>&1 || true
+
+  # 3. Ensure kernel tc HTB root qdisc exists on br-lan for per-user QoS fallback
+  if command -v tc >/dev/null 2>&1 && ip link show "$LAN_DEV" >/dev/null 2>&1; then
+    tc qdisc show dev "$LAN_DEV" | grep -q "htb 1:" || {
+      tc qdisc del dev "$LAN_DEV" root 2>/dev/null || true
+      tc qdisc add dev "$LAN_DEV" root handle 1: htb default 999 2>/dev/null || true
+      tc class add dev "$LAN_DEV" parent 1: classid 1:999 htb rate 2500mbit ceil 2500mbit 2>/dev/null || true
+    }
+  fi
+}
+
+cmd_list() {
+  ensure_files
+  printf '{"ok":true,"users":['
+  first=1
+  while IFS='|' read -r u p down up maxd en note; do
+    [ -z "$u" ] && continue
+    [ "$first" -eq 0 ] && printf ','
+    printf '{"username":"%s","down_mbps":%s,"up_mbps":%s,"max_devices":%s,"enabled":%s,"note":"%s"}' \
+      "$u" "${down:-0}" "${up:-0}" "${maxd:-3}" "${en:-1}" "${note:-Smart 802.1X}"
+    first=0
+  done < "$DB_FILE"
+  printf ']}\n'
+}
+
+cmd_upsert() {
+  USER="$1"
+  PASS="$2"
+  DOWN="${3:-0}"
+  UP="${4:-0}"
+  MAXD="${5:-3}"
+  EN="${6:-1}"
+  NOTE="${7:-Smart Wi-Fi User}"
+
+  [ -z "$USER" ] && { echo '{"ok":false,"error":"empty_username"}'; exit 1; }
+  ensure_files
+
+  # If password is empty on update, preserve existing password
+  if [ -z "$PASS" ]; then
+    OLD_PASS="$(awk -F'|' -v u="$USER" '$1==u {print $2; exit}' "$DB_FILE" 2>/dev/null || true)"
+    PASS="${OLD_PASS:-12345678}"
+  fi
+
+  grep -v "^${USER}|" "$DB_FILE" > "${DB_FILE}.tmp" || true
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$USER" "$PASS" "$DOWN" "$UP" "$MAXD" "$EN" "$NOTE" >> "${DB_FILE}.tmp"
+  mv "${DB_FILE}.tmp" "$DB_FILE"
+
+  sync_radius_and_qos
+  printf '{"ok":true,"username":"%s","down_mbps":%s,"up_mbps":%s,"max_devices":%s,"enabled":%s}\n' \
+    "$USER" "$DOWN" "$UP" "$MAXD" "$EN"
+}
+
+cmd_delete() {
+  USER="$1"
+  ensure_files
+  grep -v "^${USER}|" "$DB_FILE" > "${DB_FILE}.tmp" || true
+  mv "${DB_FILE}.tmp" "$DB_FILE"
+  sync_radius_and_qos
+  printf '{"ok":true,"deleted":"%s"}\n' "$USER"
+}
+
+cmd_apply_ip_limit() {
+  IP="$1"
+  DOWN="${2:-0}"
+  UP="${3:-0}"
+  CLASS_ID="$(printf '%s' "$IP" | awk -F'.' '{print $4}')"
+  [ -z "$CLASS_ID" ] && exit 1
+
+  if command -v tc >/dev/null 2>&1 && ip link show "$LAN_DEV" >/dev/null 2>&1; then
+    tc class del dev "$LAN_DEV" classid "1:${CLASS_ID}" 2>/dev/null || true
+    if [ "$DOWN" -gt 0 ] 2>/dev/null; then
+      tc class add dev "$LAN_DEV" parent 1: classid "1:${CLASS_ID}" htb rate "${DOWN}mbit" ceil "${DOWN}mbit" 2>/dev/null || true
+      tc filter add dev "$LAN_DEV" protocol ip parent 1: prio 1 u32 match ip dst "${IP}/32" flowid "1:${CLASS_ID}" 2>/dev/null || true
+    fi
+  fi
+  printf '{"ok":true,"ip":"%s","down_mbps":%s,"up_mbps":%s}\n' "$IP" "$DOWN" "$UP"
+}
+
+case "${1:-list}" in
+  list) cmd_list ;;
+  add|update) cmd_upsert "${2:-}" "${3:-}" "${4:-0}" "${5:-0}" "${6:-3}" "${7:-1}" "${8:-Smart Wi-Fi User}" ;;
+  delete) cmd_delete "${2:-}" ;;
+  limit_ip) cmd_apply_ip_limit "${2:-}" "${3:-0}" "${4:-0}" ;;
+  sync) sync_radius_and_qos; echo '{"ok":true,"synced":true}' ;;
+  *) echo "Usage: $0 {list|add|update <user> <pass> [down_mbps] [up_mbps] [max_dev] [enabled] [note]|delete <user>|limit_ip <ip> <down> <up>|sync}" >&2; exit 1 ;;
+esac

@@ -1,0 +1,14 @@
+{
+	"admin/system/bilingual": {
+		"title": "Language (EN / VI)",
+		"order": 15,
+		"action": {
+			"type": "view",
+			"path": "bilingual/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-bilingual" ],
+			"uci": { "luci": true }
+		}
+	}
+}

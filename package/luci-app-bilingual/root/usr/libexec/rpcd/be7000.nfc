@@ -1,0 +1,23 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.nfc - ubus RPC backend for Router NFC Wi-Fi Connect
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"status":{},"sync":{"enabled":1,"ssid":"str","password":"str","enc":"str"}}'
+    ;;
+  call)
+    case "$2" in
+      status)
+        /usr/bin/be7000-nfc status
+        ;;
+      sync)
+        read -r input
+        get_s() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+        get_i() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p"; }
+        /usr/bin/be7000-nfc sync "$(get_i enabled)" "$(get_s ssid)" "$(get_s password)" "$(get_s enc)"
+        ;;
+    esac
+    ;;
+esac

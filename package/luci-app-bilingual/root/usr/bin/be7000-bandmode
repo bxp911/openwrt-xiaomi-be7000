@@ -1,0 +1,84 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-bandmode - 2.4GHz & 5GHz Split (Independent) / Merged (Smart Connect)
+# Supports:
+#   - merged: Same SSID + password on 2.4G & 5G with 802.11k/v/r Band Steering
+#   - split : Separate 2.4G (IoT/long-range) & 5G (high-speed) SSIDs & controls
+# ==============================================================================
+set -eu
+
+STATE_FILE="/etc/be7000-bandmode.state"
+CURRENT_MODE="$(cat "$STATE_FILE" 2>/dev/null || echo 'split')"
+
+cmd_apply() {
+  MODE="${1:-merged}"
+  SSID_2G="${2:-BE7000_Cafe_2.4G}"
+  SSID_5G="${3:-BE7000_Cafe_5G}"
+  PASS="${4:-}"
+  EN_2G="${5:-1}"
+  EN_5G="${6:-1}"
+
+  for sec in $(uci -q show wireless | awk -F'[.=]' '/=wifi-iface$/ {print $2}'); do
+    # Skip guest interfaces if named guest*
+    case "$sec" in guest*) continue ;; esac
+    dev="$(uci -q get "wireless.${sec}.device" || echo '')"
+    band="$(uci -q get "wireless.${dev}.band" || echo '2g')"
+
+    if [ "$MODE" = "merged" ]; then
+      uci -q set "wireless.${sec}.ssid=${SSID_2G}"
+      [ -n "$PASS" ] && uci -q set "wireless.${sec}.key=${PASS}"
+      uci -q set "wireless.${sec}.disabled=0"
+      # Enable 802.11k/v BSS Transition band steering (ignored safely by legacy devices)
+      uci -q set "wireless.${sec}.ieee80211k=1"
+      uci -q set "wireless.${sec}.ieee80211v=1"
+      uci -q set "wireless.${sec}.bss_transition=1"
+
+      if [ "$band" = "2g" ]; then
+        # Auto Legacy 2.4G Compatibility: pure WPA2-PSK AES, PMF off, no 802.11r FT-PSK,
+        # keep 802.11b/g legacy rates enabled & 20MHz channel width for IoT/Camera/old devices
+        uci -q set "wireless.${sec}.encryption=psk2+ccmp"
+        uci -q set "wireless.${sec}.ieee80211w=0"
+        uci -q set "wireless.${sec}.ieee80211r=0"
+        uci -q set "wireless.${dev}.legacy_rates=1"
+        uci -q set "wireless.${dev}.htmode=HE20"
+      else
+        # 5GHz/6GHz: WPA2/WPA3 Mixed + 802.11r Fast Roaming for modern Wi-Fi 6/7 devices
+        uci -q set "wireless.${sec}.encryption=sae-mixed"
+        uci -q set "wireless.${sec}.ieee80211w=1"
+        uci -q set "wireless.${sec}.ieee80211r=1"
+        uci -q set "wireless.${sec}.ft_over_ds=0"
+        uci -q set "wireless.${sec}.ft_psk_generate_local=1"
+        uci -q set "wireless.${dev}.legacy_rates=0"
+      fi
+    else
+      if [ "$band" = "2g" ]; then
+        uci -q set "wireless.${sec}.ssid=${SSID_2G}"
+        [ -n "$PASS" ] && uci -q set "wireless.${sec}.key=${PASS}"
+        uci -q set "wireless.${sec}.disabled=$([ "$EN_2G" = "1" ] && echo 0 || echo 1)"
+        uci -q set "wireless.${sec}.encryption=psk2+ccmp"
+      else
+        uci -q set "wireless.${sec}.ssid=${SSID_5G}"
+        [ -n "$PASS" ] && uci -q set "wireless.${sec}.key=${PASS}"
+        uci -q set "wireless.${sec}.disabled=$([ "$EN_5G" = "1" ] && echo 0 || echo 1)"
+        uci -q set "wireless.${sec}.encryption=sae-mixed"
+      fi
+      uci -q set "wireless.${sec}.ieee80211r=0"
+    fi
+  done
+
+  uci -q commit wireless
+  /etc/init.d/network reload >/dev/null 2>&1 || true
+  echo "$MODE" > "$STATE_FILE"
+  printf '{"ok":true,"mode":"%s","ssid_2g":"%s","ssid_5g":"%s","en_2g":%s,"en_5g":%s}\n' \
+    "$MODE" "$SSID_2G" "$SSID_5G" "$EN_2G" "$EN_5G"
+}
+
+cmd_status() {
+  printf '{"ok":true,"mode":"%s"}\n' "$CURRENT_MODE"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  apply)  cmd_apply "${2:-merged}" "${3:-BE7000_Cafe}" "${4:-BE7000_Cafe_5G}" "${5:-}" "${6:-1}" "${7:-1}" ;;
+  *) echo "Usage: $0 {status|apply <merged|split> <ssid_2g> <ssid_5g> [pass] [en_2g] [en_5g]}" >&2; exit 1 ;;
+esac

@@ -1,0 +1,31 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.setup - ubus RPC backend for iOS Quick Setup Wizard
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"apply":{"wan_proto":"str","pppoe_user":"str","pppoe_pass":"str","band_mode":"str","ssid_2g":"str","ssid_5g":"str","wifi_pass":"str","turbo_mode":"str","luci_lang":"str","iptv_en":0,"iptv_isp":"str"}}'
+    ;;
+  call)
+    case "$2" in
+      apply)
+        read -r input
+        get_str() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+        get_int() { echo "$input" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p"; }
+        /usr/bin/be7000-quicksetup \
+          "$(get_str wan_proto)" \
+          "$(get_str pppoe_user)" \
+          "$(get_str pppoe_pass)" \
+          "$(get_str band_mode)" \
+          "$(get_str ssid_2g)" \
+          "$(get_str ssid_5g)" \
+          "$(get_str wifi_pass)" \
+          "$(get_str turbo_mode)" \
+          "$(get_str luci_lang)" \
+          "$(get_int iptv_en)" \
+          "$(get_str iptv_isp)"
+        ;;
+    esac
+    ;;
+esac

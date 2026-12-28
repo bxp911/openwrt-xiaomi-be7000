@@ -1,0 +1,41 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.wifiuser - ubus RPC backend for Smart Wi-Fi User Auth
+# Supports User/Password + Per-User Download/Upload Bandwidth + Max Devices
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"list":{},"add":{"username":"str","password":"str","down_mbps":0,"up_mbps":0,"max_devices":3,"enabled":1,"note":"str"},"update":{"username":"str","password":"str","down_mbps":0,"up_mbps":0,"max_devices":3,"enabled":1,"note":"str"},"delete":{"username":"str"},"limit_ip":{"ip":"str","down_mbps":0,"up_mbps":0}}'
+    ;;
+  call)
+    case "$2" in
+      list)
+        /usr/bin/be7000-wifi-users list
+        ;;
+      add|update)
+        read -r input
+        u="$(echo "$input" | sed -n 's/.*"username"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        p="$(echo "$input" | sed -n 's/.*"password"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        d="$(echo "$input" | sed -n 's/.*"down_mbps"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')"
+        up="$(echo "$input" | sed -n 's/.*"up_mbps"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')"
+        md="$(echo "$input" | sed -n 's/.*"max_devices"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')"
+        en="$(echo "$input" | sed -n 's/.*"enabled"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')"
+        nt="$(echo "$input" | sed -n 's/.*"note"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        /usr/bin/be7000-wifi-users "$2" "$u" "$p" "${d:-0}" "${up:-0}" "${md:-3}" "${en:-1}" "${nt:-Smart 802.1X}"
+        ;;
+      delete)
+        read -r input
+        u="$(echo "$input" | sed -n 's/.*"username"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        /usr/bin/be7000-wifi-users delete "$u"
+        ;;
+      limit_ip)
+        read -r input
+        ip="$(echo "$input" | sed -n 's/.*"ip"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        d="$(echo "$input" | sed -n 's/.*"down_mbps"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')"
+        up="$(echo "$input" | sed -n 's/.*"up_mbps"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')"
+        /usr/bin/be7000-wifi-users limit_ip "$ip" "${d:-0}" "${up:-0}"
+        ;;
+    esac
+    ;;
+esac

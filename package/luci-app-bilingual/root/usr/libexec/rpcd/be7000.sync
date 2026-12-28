@@ -1,0 +1,28 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.sync - ubus RPC backend for Old Wi-Fi Device Sync
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"clone_wifi":{"ssid":"str","password":"str","compat_mode":1},"add_lease":{"name":"str","mac":"str","ip":"str"}}'
+    ;;
+  call)
+    case "$2" in
+      clone_wifi)
+        read -r input
+        s="$(echo "$input" | sed -n 's/.*"ssid"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        p="$(echo "$input" | sed -n 's/.*"password"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        c="$(echo "$input" | sed -n 's/.*"compat_mode"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        /usr/bin/be7000-sync clone_wifi "$s" "$p" "${c:-1}"
+        ;;
+      add_lease)
+        read -r input
+        n="$(echo "$input" | sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        m="$(echo "$input" | sed -n 's/.*"mac"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        i="$(echo "$input" | sed -n 's/.*"ip"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        /usr/bin/be7000-sync add_lease "$n" "$m" "$i"
+        ;;
+    esac
+    ;;
+esac

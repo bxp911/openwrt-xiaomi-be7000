@@ -1,0 +1,158 @@
+name: Build OpenWrt for Xiaomi BE7000 (EN/VI)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'configs/**'
+      - 'files/**'
+      - 'package/**'
+      - 'scripts/**'
+      - '.github/workflows/build-be7000.yml'
+  workflow_dispatch:
+    inputs:
+      openwrt_repo:
+        description: 'OpenWrt / ImmortalWrt Git repository URL'
+        required: true
+        default: 'https://github.com/Quarx2k/OpenWRT-BE7000.git'
+        type: string
+      openwrt_branch:
+        description: 'Git branch / tag'
+        required: true
+        default: 'be7000-snapshot'
+        type: string
+      lan_ip:
+        description: 'Default Router LAN IP'
+        required: true
+        default: '192.168.1.1'
+        type: string
+      enable_proxy_feeds:
+        description: 'Include Passwall & OpenClash proxy apps'
+        required: false
+        default: false
+        type: boolean
+      create_release:
+        description: 'Publish firmware to GitHub Releases'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+
+    steps:
+      - name: Checkout Build Config Repository
+        uses: actions/checkout@v4
+
+      - name: Free Disk Space on Runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h
+
+      - name: Install OpenWrt Build Dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison \
+            build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk \
+            gcc-multilib g++-multilib gettext genisoimage git gperf haveged help2man intltool \
+            libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
+            libtool lrzsz msmtp ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools \
+            python3-setuptools qemu-utils rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev patchelf
+          sudo apt-get clean
+
+      - name: Clone OpenWrt Source for Xiaomi BE7000
+        run: |
+          REPO="${{ inputs.openwrt_repo || 'https://github.com/Quarx2k/OpenWRT-BE7000.git' }}"
+          BRANCH="${{ inputs.openwrt_branch || 'be7000-snapshot' }}"
+          git clone --depth=1 --branch "$BRANCH" "$REPO" openwrt
+
+      - name: Configure Feeds (diy-part1)
+        working-directory: openwrt
+        env:
+          ENABLE_PROXY_FEEDS: ${{ inputs.enable_proxy_feeds }}
+        run: |
+          bash ../scripts/diy-part1.sh
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Load BE7000 Config & Apply Customizations (diy-part2)
+        working-directory: openwrt
+        env:
+          LAN_IP: ${{ inputs.lan_ip || '192.168.1.1' }}
+          ENABLE_PROXY_FEEDS: ${{ inputs.enable_proxy_feeds || false }}
+        run: |
+          cp ../configs/xiaomi_be7000.config .config
+          bash ../scripts/diy-part2.sh ..
+          make defconfig
+
+      - name: Download Source Packages
+        working-directory: openwrt
+        run: |
+          make download -j8
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile Firmware
+        working-directory: openwrt
+        run: |
+          echo "Compiling with $(nproc) threads..."
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Collect Firmware Artifacts & Generate OTA Manifest
+        id: collect
+        run: |
+          mkdir -p firmware_out
+          BUILD_TAG="be7000-$(date +%Y%m%d-%H%M)"
+          cp -v openwrt/bin/targets/*/*/*xiaomi_be7000* firmware_out/ || true
+          cp -v openwrt/bin/targets/*/*/sha256sums firmware_out/ || true
+          cp -v openwrt/.config firmware_out/build.config
+
+          SYSUPGRADE_FILE="$(ls firmware_out/*sysupgrade.bin 2>/dev/null | head -n 1 || true)"
+          if [ -n "$SYSUPGRADE_FILE" ]; then
+            SYSUPGRADE_NAME="$(basename "$SYSUPGRADE_FILE")"
+            SYSUPGRADE_SHA="$(sha256sum "$SYSUPGRADE_FILE" | awk '{print $1}')"
+            SYSUPGRADE_URL="https://github.com/${{ github.repository }}/releases/download/${BUILD_TAG}/${SYSUPGRADE_NAME}"
+            cat > firmware_out/ota-manifest.json <<EOF
+          {
+            "version": "${BUILD_TAG}",
+            "device": "xiaomi_be7000",
+            "sysupgrade_url": "${SYSUPGRADE_URL}",
+            "sha256": "${SYSUPGRADE_SHA}",
+            "notes": "Xiaomi BE7000 OpenWrt Cafe Sua EN/VI (${BUILD_TAG})"
+          }
+          EOF
+          fi
+
+          ls -lh firmware_out/
+          echo "build_tag=${BUILD_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Firmware Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-xiaomi-be7000-en-vi-${{ steps.collect.outputs.build_tag }}
+          path: firmware_out/
+          retention-days: 30
+
+      - name: Create GitHub Release (OTA)
+        if: ${{ github.event_name == 'push' || inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.collect.outputs.build_tag }}
+          name: OpenWrt Xiaomi BE7000 (EN/VI) - ${{ steps.collect.outputs.build_tag }}
+          body: |
+            ## Xiaomi BE7000 OpenWrt Bilingual (English / Tiếng Việt)
+            - **Target:** `qualcommbe/ipq95xx` (Qualcomm IPQ9554)
+            - **Source:** `${{ inputs.openwrt_repo }}` (`${{ inputs.openwrt_branch }}`)
+            - **Default IP:** `${{ inputs.lan_ip }}`
+            - **Features:** Bilingual EN/VI UI + Switcher, Argon Theme, SQM QoS, Multi-WAN, AdGuard Home, Adblock, BanIP, WireGuard, Tailscale, ZeroTier, OpenVPN, USB 3.0 NAS (Samba4/Aria2), Statistics & Bandwidth Monitor.
+          files: firmware_out/*

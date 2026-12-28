@@ -1,0 +1,130 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: vi\n"
+
+msgid "Language (EN / VI)"
+msgstr "Ngôn ngữ & Giao diện (EN/VI)"
+
+msgid "Cafe Sữa Edition"
+msgstr "Phiên bản Cà Phê Sữa"
+
+msgid "Bilingual English / Vietnamese OpenWrt Dashboard with warm milk-coffee styling."
+msgstr "Bảng điều khiển OpenWrt song ngữ Anh – Việt với giao diện tông màu cà phê sữa ấm áp."
+
+msgid "Quick Language Switcher"
+msgstr "Chuyển đổi ngôn ngữ nhanh"
+
+msgid "Switch LuCI web interface to Vietnamese."
+msgstr "Chuyển giao diện quản trị LuCI sang Tiếng Việt."
+
+msgid "Switch LuCI web interface to English."
+msgstr "Chuyển giao diện quản trị LuCI sang Tiếng Anh."
+
+msgid "Auto (Browser Default / Tự động)"
+msgstr "Tự động theo trình duyệt (Auto)"
+
+msgid "Automatically match your web browser language."
+msgstr "Tự động hiển thị theo ngôn ngữ trình duyệt của bạn."
+
+msgid "Active"
+msgstr "Đang dùng"
+
+msgid "Switch"
+msgstr "Chuyển"
+
+msgid "Language updated. Reloading interface..."
+msgstr "Đã cập nhật ngôn ngữ. Đang tải lại giao diện..."
+
+msgid "Failed to change language: %s"
+msgstr "Không thể đổi ngôn ngữ: %s"
+
+msgid "Cafe Sữa theme updated. Reloading..."
+msgstr "Đã cập nhật giao diện Cà Phê Sữa. Đang tải lại..."
+
+msgid "Theme update failed: %s"
+msgstr "Không thể đổi giao diện: %s"
+
+msgid "Memory Usage"
+msgstr "RAM đang dùng"
+
+msgid "CPU Load (1m)"
+msgstr "Tải CPU (1 phút)"
+
+msgid "Uptime"
+msgstr "Thời gian hoạt động"
+
+msgid "Kernel"
+msgstr "Kernel"
+
+msgid "Device Model"
+msgstr "Mẫu thiết bị"
+
+msgid "Cafe Sữa Appearance & Quick Controls"
+msgstr "Giao diện Cà Phê Sữa & Điều khiển nhanh"
+
+msgid "Cafe Sữa Light"
+msgstr "Cà Phê Sữa (Sáng)"
+
+msgid "Espresso Dark"
+msgstr "Espresso (Tối)"
+
+msgid "Restart Network"
+msgstr "Khởi động lại Mạng"
+
+msgid "Restart DNS"
+msgstr "Khởi động lại DNS"
+
+msgid "Reboot Router"
+msgstr "Khởi động lại Router"
+
+msgid "Reboot Xiaomi BE7000 now?"
+msgstr "Khởi động lại Xiaomi BE7000 ngay bây giờ?"
+
+msgid "Router is rebooting..."
+msgstr "Router đang khởi động lại..."
+
+msgid "Running: %s..."
+msgstr "Đang thực hiện: %s..."
+
+msgid "Completed: %s"
+msgstr "Đã hoàn tất: %s"
+
+msgid "Action failed: %s"
+msgstr "Thao tác thất bại: %s"
+
+msgid "Wi-Fi Online / Offline Control"
+msgstr "Điều khiển Wi-Fi Online / Offline"
+
+msgid "Master Wi-Fi: ONLINE"
+msgstr "Trạng thái Wi-Fi tổng: ONLINE (Đang phát)"
+
+msgid "Master Wi-Fi: OFFLINE"
+msgstr "Trạng thái Wi-Fi tổng: OFFLINE (Đã tắt)"
+
+msgid "All Wi-Fi Online"
+msgstr "Bật toàn bộ Wi-Fi (Online)"
+
+msgid "All Wi-Fi Offline"
+msgstr "Tắt toàn bộ Wi-Fi (Offline)"
+
+msgid "Turn Online"
+msgstr "Bật Online"
+
+msgid "Turn Offline"
+msgstr "Tắt Offline"
+
+msgid "Wi-Fi turned ONLINE."
+msgstr "Đã bật Wi-Fi (Online)."
+
+msgid "Wi-Fi turned OFFLINE."
+msgstr "Đã tắt Wi-Fi (Offline)."
+
+msgid "All Wi-Fi networks are now ONLINE."
+msgstr "Toàn bộ mạng Wi-Fi đã chuyển sang ONLINE."
+
+msgid "All Wi-Fi networks are now OFFLINE."
+msgstr "Toàn bộ mạng Wi-Fi đã chuyển sang OFFLINE."
+
+msgid "No wireless interfaces detected yet."
+msgstr "Chưa phát hiện giao diện Wi-Fi nào."

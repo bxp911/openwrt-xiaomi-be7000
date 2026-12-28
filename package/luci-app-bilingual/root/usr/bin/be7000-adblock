@@ -1,0 +1,253 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-adblock - Premium Multi-Platform Ad-Blocking Engine v2.4
+# Specialized TikTok & Facebook/Meta Deep Ad & Telemetry Blocker:
+#   - HaGeZi PRO, OISD Big, ABPVN (Vietnam), AdGuard Mobile/SmartTV, Threat Intel
+#   - Dedicated TikTok Ads + Pangle SDK + ByteOversea Telemetry blocklist
+#   - Dedicated Facebook / Meta Ads + Audience Network + Pixel + Sponsored Tracker list
+#   - Transparent DNS Redirect (port 53), DoT (853) block, & QUIC/HTTP3 (UDP 443)
+#     block so mobile apps cannot bypass router-level ad filtering
+#   - Custom per-domain block / whitelist rules in /etc/dnsmasq.d/
+# ==============================================================================
+set -eu
+
+STATE_FILE="/etc/be7000-adblock.state"
+AGH_DIR="/etc/adguardhome"
+DNSMASQ_DIR="/etc/dnsmasq.d"
+SOCIAL_CONF="${DNSMASQ_DIR}/be7000-social-ads.conf"
+CUSTOM_CONF="${DNSMASQ_DIR}/be7000-custom-adblock.conf"
+CURRENT_PROFILE="$(cat "$STATE_FILE" 2>/dev/null || echo 'ultimate')"
+
+apply_firewall_shields() {
+  FORCE_DNS="$1"
+  BLOCK_DOT="$2"
+  BLOCK_QUIC="$3"
+
+  if [ "$FORCE_DNS" = "1" ]; then
+    uci -q set firewall.be7000_dns_hijack=redirect
+    uci -q set firewall.be7000_dns_hijack.name='Force-LAN-DNS-To-BE7000'
+    uci -q set firewall.be7000_dns_hijack.src='lan'
+    uci -q set firewall.be7000_dns_hijack.proto='tcp udp'
+    uci -q set firewall.be7000_dns_hijack.src_dport='53'
+    uci -q set firewall.be7000_dns_hijack.target='DNAT'
+    uci -q set firewall.be7000_dns_hijack.dest_port='53'
+  else
+    uci -q delete firewall.be7000_dns_hijack || true
+  fi
+
+  if [ "$BLOCK_DOT" = "1" ]; then
+    uci -q set firewall.be7000_block_dot=rule
+    uci -q set firewall.be7000_block_dot.name='Block-Bypass-DoT-853'
+    uci -q set firewall.be7000_block_dot.src='lan'
+    uci -q set firewall.be7000_block_dot.dest='wan'
+    uci -q set firewall.be7000_block_dot.proto='tcp udp'
+    uci -q set firewall.be7000_block_dot.dest_port='853'
+    uci -q set firewall.be7000_block_dot.target='REJECT'
+  else
+    uci -q delete firewall.be7000_block_dot || true
+  fi
+
+  if [ "$BLOCK_QUIC" = "1" ]; then
+    # Block UDP 443 (QUIC/HTTP3) so TikTok/Facebook/YouTube apps fall back to TCP
+    # where DNS & AdGuard filters are 100% enforced
+    uci -q set firewall.be7000_block_quic=rule
+    uci -q set firewall.be7000_block_quic.name='Block-AdBypass-QUIC-UDP443'
+    uci -q set firewall.be7000_block_quic.src='lan'
+    uci -q set firewall.be7000_block_quic.dest='wan'
+    uci -q set firewall.be7000_block_quic.proto='udp'
+    uci -q set firewall.be7000_block_quic.dest_port='443'
+    uci -q set firewall.be7000_block_quic.target='REJECT'
+  else
+    uci -q delete firewall.be7000_block_quic || true
+  fi
+
+  uci -q commit firewall
+  /etc/init.d/firewall reload >/dev/null 2>&1 || true
+}
+
+write_social_rules() {
+  TIKTOK="$1"
+  FACEBOOK="$2"
+
+  mkdir -p "$AGH_DIR" "$DNSMASQ_DIR"
+  : > "$SOCIAL_CONF"
+  : > "${AGH_DIR}/be7000-social-ads.txt"
+
+  if [ "$TIKTOK" = "1" ]; then
+    cat >> "$SOCIAL_CONF" <<'EOF'
+# --- BE7000 TikTok Ads, Pangle SDK & Telemetry Blocker (Safe for Video Playback) ---
+address=/ads.tiktok.com/0.0.0.0
+address=/ads-sg.tiktok.com/0.0.0.0
+address=/ads-us.tiktok.com/0.0.0.0
+address=/ads-api.tiktok.com/0.0.0.0
+address=/analytics.tiktok.com/0.0.0.0
+address=/analytics-sg.tiktok.com/0.0.0.0
+address=/business-api.tiktok.com/0.0.0.0
+address=/log.tiktokv.com/0.0.0.0
+address=/log-va.tiktokv.com/0.0.0.0
+address=/log16-normal-c-useast1a.tiktokv.com/0.0.0.0
+address=/mon.tiktokv.com/0.0.0.0
+address=/mon-va.tiktokv.com/0.0.0.0
+address=/mssdk-va.tiktokv.com/0.0.0.0
+address=/sf16-telemetry-proxy-va.tiktokv.com/0.0.0.0
+address=/pangle-global.com/0.0.0.0
+address=/pangolin-sdk-toutiao.com/0.0.0.0
+address=/abtest-va-tiktok.byteoversea.com/0.0.0.0
+address=/mon.byteoversea.com/0.0.0.0
+address=/log.byteoversea.com/0.0.0.0
+address=/maliva-mcs.byteoversea.com/0.0.0.0
+EOF
+    cat >> "${AGH_DIR}/be7000-social-ads.txt" <<'EOF'
+||ads.tiktok.com^
+||ads-sg.tiktok.com^
+||ads-us.tiktok.com^
+||ads-api.tiktok.com^
+||analytics.tiktok.com^
+||analytics-sg.tiktok.com^
+||business-api.tiktok.com^
+||log.tiktokv.com^
+||log-va.tiktokv.com^
+||mon.tiktokv.com^
+||mon-va.tiktokv.com^
+||pangle-global.com^
+||pangolin-sdk-toutiao.com^
+||mon.byteoversea.com^
+||log.byteoversea.com^
+EOF
+  fi
+
+  if [ "$FACEBOOK" = "1" ]; then
+    cat >> "$SOCIAL_CONF" <<'EOF'
+# --- BE7000 Facebook / Meta Ads, Audience Network & Pixel Blocker (Safe for Feed/Messenger) ---
+address=/an.facebook.com/0.0.0.0
+address=/ads.facebook.com/0.0.0.0
+address=/ad.facebook.com/0.0.0.0
+address=/adservice.facebook.com/0.0.0.0
+address=/ads-api.facebook.com/0.0.0.0
+address=/pixel.facebook.com/0.0.0.0
+address=/analytics.facebook.com/0.0.0.0
+address=/tr.facebook.com/0.0.0.0
+address=/creative.ak.fbcdn.net/0.0.0.0
+address=/ads.instagram.com/0.0.0.0
+address=/graph-fallback.instagram.com/0.0.0.0
+address=/ad.doubleclick.net/0.0.0.0
+address=/pagead2.googlesyndication.com/0.0.0.0
+EOF
+    cat >> "${AGH_DIR}/be7000-social-ads.txt" <<'EOF'
+||an.facebook.com^
+||ads.facebook.com^
+||ad.facebook.com^
+||adservice.facebook.com^
+||ads-api.facebook.com^
+||pixel.facebook.com^
+||analytics.facebook.com^
+||tr.facebook.com^
+||creative.ak.fbcdn.net^
+||ads.instagram.com^
+EOF
+  fi
+}
+
+write_agh_filters() {
+  PROFILE="$1"
+  TIKTOK="$2"
+  FACEBOOK="$3"
+  mkdir -p "$AGH_DIR"
+
+  cat > "${AGH_DIR}/be7000-filters.list" <<'EOF'
+# Core Multi-Platform Ad & Tracker Lists (iOS, Android, Smart TV, PC, VN)
+https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt
+https://big.oisd.nl/
+https://raw.githubusercontent.com/abpvn/abpvn/master/filter/abpvn_adguard.txt
+EOF
+
+  if [ "$PROFILE" = "ultimate" ] || [ "$PROFILE" = "family" ]; then
+    cat >> "${AGH_DIR}/be7000-filters.list" <<'EOF'
+https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt
+https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.winoffice.txt
+https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.lgwebos.txt
+https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.samsung.txt
+https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/tif.txt
+EOF
+  fi
+
+  if [ "$TIKTOK" = "1" ]; then
+    echo "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.tiktok.extended.txt" >> "${AGH_DIR}/be7000-filters.list"
+  fi
+
+  if [ "$FACEBOOK" = "1" ]; then
+    echo "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_4_Social/filter.txt" >> "${AGH_DIR}/be7000-filters.list"
+  fi
+
+  if [ "$PROFILE" = "family" ]; then
+    echo "https://nsfw.oisd.nl/" >> "${AGH_DIR}/be7000-filters.list"
+  fi
+}
+
+cmd_apply() {
+  PROFILE="${1:-ultimate}"
+  FORCE_DNS="${2:-1}"
+  BLOCK_DOT="${3:-1}"
+  TIKTOK="${4:-1}"
+  FACEBOOK="${5:-1}"
+  BLOCK_QUIC="${6:-1}"
+
+  case "$PROFILE" in
+    standard|ultimate|family)
+      write_agh_filters "$PROFILE" "$TIKTOK" "$FACEBOOK"
+      write_social_rules "$TIKTOK" "$FACEBOOK"
+      apply_firewall_shields "$FORCE_DNS" "$BLOCK_DOT" "$BLOCK_QUIC"
+      /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+      /etc/init.d/adguardhome enable >/dev/null 2>&1 || true
+      /etc/init.d/adguardhome restart >/dev/null 2>&1 || true
+      /etc/init.d/adblock enable >/dev/null 2>&1 || true
+      /etc/init.d/adblock reload >/dev/null 2>&1 || true
+      ;;
+    off)
+      rm -f "$SOCIAL_CONF" "${AGH_DIR}/be7000-social-ads.txt"
+      apply_firewall_shields "0" "0" "0"
+      /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+      /etc/init.d/adguardhome stop >/dev/null 2>&1 || true
+      /etc/init.d/adblock stop >/dev/null 2>&1 || true
+      ;;
+    *)
+      echo '{"ok":false,"error":"Unknown adblock profile"}'
+      exit 1
+      ;;
+  esac
+
+  echo "$PROFILE" > "$STATE_FILE"
+  printf '{"ok":true,"profile":"%s","force_dns":%s,"block_dot":%s,"tiktok_ads":%s,"facebook_ads":%s,"block_quic":%s}\n' \
+    "$PROFILE" "$FORCE_DNS" "$BLOCK_DOT" "$TIKTOK" "$FACEBOOK" "$BLOCK_QUIC"
+}
+
+cmd_add_rule() {
+  DOMAIN="$1"
+  ACTION="${2:-block}"
+  [ -z "$DOMAIN" ] && { echo '{"ok":false,"error":"empty_domain"}'; exit 1; }
+  mkdir -p "$DNSMASQ_DIR"
+  touch "$CUSTOM_CONF"
+  grep -v "/${DOMAIN}/" "$CUSTOM_CONF" > "${CUSTOM_CONF}.tmp" || true
+  mv "${CUSTOM_CONF}.tmp" "$CUSTOM_CONF"
+  if [ "$ACTION" = "block" ]; then
+    printf 'address=/%s/0.0.0.0\n' "$DOMAIN" >> "$CUSTOM_CONF"
+  else
+    printf 'server=/%s/#\n' "$DOMAIN" >> "$CUSTOM_CONF"
+  fi
+  /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+  printf '{"ok":true,"domain":"%s","action":"%s"}\n' "$DOMAIN" "$ACTION"
+}
+
+cmd_status() {
+  running="false"
+  pgrep -f AdGuardHome >/dev/null 2>&1 && running="true" || true
+  printf '{"ok":true,"profile":"%s","adguard_running":%s,"lists":["TikTok Ads & Pangle","Facebook & Meta Audience Network","HaGeZi PRO","OISD Big","ABPVN Vietnam","AdGuard Mobile & SmartTV"]}\n' \
+    "$CURRENT_PROFILE" "$running"
+}
+
+case "${1:-status}" in
+  status)   cmd_status ;;
+  apply)    cmd_apply "${2:-ultimate}" "${3:-1}" "${4:-1}" "${5:-1}" "${6:-1}" "${7:-1}" ;;
+  add_rule) cmd_add_rule "${2:-}" "${3:-block}" ;;
+  *) echo "Usage: $0 {status|apply <profile> [force_dns] [block_dot] [tiktok] [facebook] [block_quic]|add_rule <domain> <block|allow>}" >&2; exit 1 ;;
+esac

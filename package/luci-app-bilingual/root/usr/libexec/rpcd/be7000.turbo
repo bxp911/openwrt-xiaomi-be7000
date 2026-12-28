@@ -1,0 +1,30 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.turbo - ubus RPC backend for TurboNet Acceleration
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"status":{},"apply":{"mode":"str"},"benchmark":{},"mumimo":{"enabled":1}}'
+    ;;
+  call)
+    case "$2" in
+      status)
+        /usr/bin/be7000-turbo status
+        ;;
+      apply)
+        read -r input
+        mode="$(echo "$input" | sed -n 's/.*"mode"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        /usr/bin/be7000-turbo apply "${mode:-balanced}"
+        ;;
+      benchmark)
+        /usr/bin/be7000-turbo benchmark
+        ;;
+      mumimo)
+        read -r input
+        en="$(echo "$input" | sed -n 's/.*"enabled"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        /usr/bin/be7000-turbo mumimo "${en:-1}"
+        ;;
+    esac
+    ;;
+esac

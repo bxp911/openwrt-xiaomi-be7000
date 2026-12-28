@@ -1,0 +1,113 @@
+name: Build iOS App (.ipa) & Publish OTA
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: 'App version (e.g. 1.0.1)'
+        required: true
+        default: '1.0.1'
+        type: string
+      release_notes_vi:
+        description: 'Ghi chú phiên bản (Tiếng Việt)'
+        required: false
+        default: 'Cập nhật OTA mới cho BE7000 Cafe.'
+        type: string
+      release_notes_en:
+        description: 'Release notes (English)'
+        required: false
+        default: 'New OTA update for BE7000 Cafe.'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project & Build Unsigned IPA
+        working-directory: ios-app
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project BE7000Cafe.xcodeproj \
+            -scheme BE7000Cafe \
+            -configuration Release \
+            -sdk iphoneos \
+            MARKETING_VERSION="${{ inputs.app_version }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            BUILD_DIR="$PWD/build" \
+            build
+
+          mkdir -p Payload
+          cp -r build/Release-iphoneos/BE7000Cafe.app Payload/
+          zip -qr ../BE7000Cafe.ipa Payload
+          ls -lh ../BE7000Cafe.ipa
+
+      - name: Generate iOS OTA Manifests (AltStore / SideStore & itms-services)
+        run: |
+          IPA_SIZE="$(stat -f%z BE7000Cafe.ipa)"
+          TAG="ios-v${{ inputs.app_version }}"
+          IPA_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/BE7000Cafe.ipa"
+          MANIFEST_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/ios-manifest.plist"
+          ALTSTORE_URL="https://github.com/${{ github.repository }}/releases/latest/download/altstore-source.json"
+
+          sed -e "s|https://github.com/OWNER/openwrt-xiaomi-be7000/releases/latest/download/BE7000Cafe.ipa|${IPA_URL}|g" \
+              -e "s|1.0.0|${{ inputs.app_version }}|g" \
+              ota/ios-manifest.plist > ios-manifest.plist
+
+          cat > ios-ota.json <<EOF
+          {
+            "version": "${{ inputs.app_version }}",
+            "build": ${{ github.run_number }},
+            "notesVI": "${{ inputs.release_notes_vi }}",
+            "notesEN": "${{ inputs.release_notes_en }}",
+            "itmsManifestURL": "${MANIFEST_URL}",
+            "altstoreSourceURL": "${ALTSTORE_URL}",
+            "downloadURL": "${IPA_URL}"
+          }
+          EOF
+
+          python3 - <<PY
+          import json
+          with open("ota/altstore-source.json") as f:
+              data = json.load(f)
+          v = {
+              "version": "${{ inputs.app_version }}",
+              "date": "$(date +%Y-%m-%d)",
+              "localizedDescription": "${{ inputs.release_notes_en }}",
+              "downloadURL": "${IPA_URL}",
+              "size": ${IPA_SIZE},
+              "minOSVersion": "16.0"
+          }
+          data["apps"][0]["versions"].insert(0, v)
+          with open("altstore-source.json", "w") as f:
+              json.dump(data, f, indent=2)
+          PY
+
+      - name: Publish iOS OTA Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-v${{ inputs.app_version }}
+          name: BE7000 Cafe iOS v${{ inputs.app_version }}
+          body: |
+            ## BE7000 Cafe iOS v${{ inputs.app_version }}
+            - **Tiếng Việt:** ${{ inputs.release_notes_vi }}
+            - **English:** ${{ inputs.release_notes_en }}
+            - Hỗ trợ cập nhật OTA qua **SideStore / AltStore** (`altstore-source.json`) hoặc trực tiếp trên iPhone.
+          files: |
+            BE7000Cafe.ipa
+            ios-ota.json
+            ios-manifest.plist
+            altstore-source.json

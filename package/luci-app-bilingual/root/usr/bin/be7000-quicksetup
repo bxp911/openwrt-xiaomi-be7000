@@ -1,0 +1,47 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-quicksetup - 1-Click Quick Setup Wizard backend for BE7000
+# Configures WAN (DHCP/PPPoE), Wi-Fi (Merged/Split), MU-MIMO, TurboNet,
+# IPTV, LuCI language (vi/en), and Cafe Sữa theme in one atomic operation.
+# ==============================================================================
+set -eu
+
+WAN_PROTO="${1:-dhcp}"
+PPPOE_USER="${2:-}"
+PPPOE_PASS="${3:-}"
+BAND_MODE="${4:-merged}"
+SSID_2G="${5:-BE7000_Cafe}"
+SSID_5G="${6:-BE7000_Cafe_5G}"
+WIFI_PASS="${7:-}"
+TURBO_MODE="${8:-ultramax}"
+LUCI_LANG="${9:-vi}"
+IPTV_EN="${10:-0}"
+IPTV_ISP="${11:-viettel}"
+
+# 1. WAN Setup (DHCP or PPPoE)
+uci -q set network.wan.proto="${WAN_PROTO}"
+if [ "$WAN_PROTO" = "pppoe" ]; then
+  [ -n "$PPPOE_USER" ] && uci -q set network.wan.username="${PPPOE_USER}"
+  [ -n "$PPPOE_PASS" ] && uci -q set network.wan.password="${PPPOE_PASS}"
+fi
+uci -q commit network
+
+# 2. LuCI Language & Cafe Sữa Theme
+uci -q set luci.main.lang="${LUCI_LANG}"
+uci -q commit luci
+
+# 3. Wi-Fi Band Mode (Merged or Split) + 4x4 MU-MIMO
+[ -x /usr/bin/be7000-bandmode ] && /usr/bin/be7000-bandmode apply "$BAND_MODE" "$SSID_2G" "$SSID_5G" "$WIFI_PASS" 1 1 >/dev/null 2>&1 || true
+[ -x /usr/bin/be7000-turbo ] && /usr/bin/be7000-turbo mumimo 1 >/dev/null 2>&1 || true
+
+# 4. TurboNet v2.0 Profile
+[ -x /usr/bin/be7000-turbo ] && /usr/bin/be7000-turbo apply "$TURBO_MODE" >/dev/null 2>&1 || true
+
+# 5. IPTV (Optional)
+if [ "$IPTV_EN" = "1" ] && [ -x /usr/bin/be7000-iptv ]; then
+  /usr/bin/be7000-iptv apply 1 "$IPTV_ISP" 2501 4022 1 >/dev/null 2>&1 || true
+fi
+
+/etc/init.d/network reload >/dev/null 2>&1 || true
+printf '{"ok":true,"wan":"%s","band_mode":"%s","turbo":"%s","lang":"%s","iptv":%s}\n' \
+  "$WAN_PROTO" "$BAND_MODE" "$TURBO_MODE" "$LUCI_LANG" "$IPTV_EN"

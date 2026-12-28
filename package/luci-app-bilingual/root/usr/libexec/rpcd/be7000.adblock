@@ -1,0 +1,34 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.adblock - ubus RPC backend for Premium Ad-Blocking
+# Supports TikTok Ads, Facebook/Meta Ads, QUIC/DoT Anti-Bypass & Custom Rules
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"status":{},"apply":{"profile":"str","force_dns":1,"block_dot":1,"tiktok_ads":1,"facebook_ads":1,"block_quic":1},"add_rule":{"domain":"str","action":"str"}}'
+    ;;
+  call)
+    case "$2" in
+      status)
+        /usr/bin/be7000-adblock status
+        ;;
+      apply)
+        read -r input
+        p="$(echo "$input" | sed -n 's/.*"profile"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        f="$(echo "$input" | sed -n 's/.*"force_dns"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        d="$(echo "$input" | sed -n 's/.*"block_dot"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        tt="$(echo "$input" | sed -n 's/.*"tiktok_ads"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        fb="$(echo "$input" | sed -n 's/.*"facebook_ads"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        q="$(echo "$input" | sed -n 's/.*"block_quic"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        /usr/bin/be7000-adblock apply "${p:-ultimate}" "${f:-1}" "${d:-1}" "${tt:-1}" "${fb:-1}" "${q:-1}"
+        ;;
+      add_rule)
+        read -r input
+        dom="$(echo "$input" | sed -n 's/.*"domain"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        act="$(echo "$input" | sed -n 's/.*"action"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        /usr/bin/be7000-adblock add_rule "$dom" "${act:-block}"
+        ;;
+    esac
+    ;;
+esac

@@ -1,0 +1,75 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/be7000-sync - Sync Old Wi-Fi (SSID/Pass + Static Device IPs) to BE7000
+# Allows all existing phones, laptops, TVs, and IoT devices to auto-reconnect
+# with the exact same Wi-Fi credentials and fixed IP addresses.
+# ==============================================================================
+set -eu
+
+cmd_clone_wifi() {
+  OLD_SSID="$1"
+  OLD_PASS="$2"
+  COMPAT_MODE="${3:-1}" # 1 = WPA2 on 2.4G + WPA2/WPA3 mixed on 5G for legacy IoT
+
+  if [ -z "$OLD_SSID" ] || [ -z "$OLD_PASS" ]; then
+    echo '{"ok":false,"error":"SSID and password are required"}'
+    exit 1
+  fi
+
+  for sec in $(uci -q show wireless | awk -F'[.=]' '/=wifi-iface$/ {print $2}'); do
+    dev="$(uci -q get "wireless.${sec}.device" || echo '')"
+    band="$(uci -q get "wireless.${dev}.band" || echo '2g')"
+    uci -q set "wireless.${sec}.ssid=${OLD_SSID}"
+    uci -q set "wireless.${sec}.key=${OLD_PASS}"
+    uci -q set "wireless.${sec}.disabled=0"
+    if [ "$COMPAT_MODE" = "1" ]; then
+      if [ "$band" = "2g" ]; then
+        uci -q set "wireless.${sec}.encryption=psk2+ccmp"
+      else
+        uci -q set "wireless.${sec}.encryption=sae-mixed"
+      fi
+    fi
+  done
+
+  uci -q commit wireless
+  /etc/init.d/network reload >/dev/null 2>&1 || true
+  printf '{"ok":true,"ssid":"%s","compat_mode":%s}\n' "$OLD_SSID" "$COMPAT_MODE"
+}
+
+cmd_add_lease() {
+  NAME="$1"
+  MAC="$2"
+  IP="$3"
+
+  if [ -z "$MAC" ] || [ -z "$IP" ]; then
+    echo '{"ok":false,"error":"MAC and IP are required"}'
+    exit 1
+  fi
+
+  # Avoid duplicate static lease for same MAC
+  for sec in $(uci -q show dhcp | awk -F'[.=]' '/=host$/ {print $2}'); do
+    existing="$(uci -q get "dhcp.${sec}.mac" || echo '')"
+    if [ "$(echo "$existing" | tr 'A-Z' 'a-z')" = "$(echo "$MAC" | tr 'A-Z' 'a-z')" ]; then
+      uci -q set "dhcp.${sec}.name=${NAME}"
+      uci -q set "dhcp.${sec}.ip=${IP}"
+      uci -q commit dhcp
+      /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+      printf '{"ok":true,"updated":true,"mac":"%s","ip":"%s"}\n' "$MAC" "$IP"
+      exit 0
+    fi
+  done
+
+  sec="$(uci add dhcp host)"
+  uci -q set "dhcp.${sec}.name=${NAME}"
+  uci -q set "dhcp.${sec}.mac=${MAC}"
+  uci -q set "dhcp.${sec}.ip=${IP}"
+  uci -q commit dhcp
+  /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+  printf '{"ok":true,"added":true,"mac":"%s","ip":"%s"}\n' "$MAC" "$IP"
+}
+
+case "${1:-}" in
+  clone_wifi) cmd_clone_wifi "${2:-}" "${3:-}" "${4:-1}" ;;
+  add_lease)  cmd_add_lease "${2:-}" "${3:-}" "${4:-}" ;;
+  *) echo "Usage: $0 {clone_wifi <ssid> <pass> [compat:1|0] | add_lease <name> <mac> <ip>}" >&2; exit 1 ;;
+esac

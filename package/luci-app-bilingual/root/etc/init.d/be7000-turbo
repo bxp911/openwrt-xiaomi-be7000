@@ -1,0 +1,16 @@
+#!/bin/sh /etc/rc.common
+# ==============================================================================
+# /etc/init.d/be7000-turbo - Auto-apply TurboNet v2.0 acceleration on every boot
+# ==============================================================================
+
+START=96
+STOP=10
+
+start() {
+  MODE="$(cat /etc/be7000-turbo.mode 2>/dev/null || echo 'ultramax')"
+  /usr/bin/be7000-turbo apply "$MODE" >/dev/null 2>&1 || true
+}
+
+restart() {
+  start
+}

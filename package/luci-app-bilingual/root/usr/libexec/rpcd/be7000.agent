@@ -1,0 +1,25 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.agent - ubus RPC backend for BE7000 Cafe AI Agent
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"diagnose":{},"heal":{},"set_watchdog":{"enabled":1}}'
+    ;;
+  call)
+    case "$2" in
+      diagnose)
+        /usr/bin/be7000-agent diagnose
+        ;;
+      heal)
+        /usr/bin/be7000-agent heal
+        ;;
+      set_watchdog)
+        read -r input
+        en="$(echo "$input" | sed -n 's/.*"enabled"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        /usr/bin/be7000-agent set_watchdog "${en:-1}"
+        ;;
+    esac
+    ;;
+esac

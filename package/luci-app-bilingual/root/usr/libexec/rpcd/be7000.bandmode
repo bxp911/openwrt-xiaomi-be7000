@@ -1,0 +1,27 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/libexec/rpcd/be7000.bandmode - ubus RPC backend for 2.4G/5G Split & Merge
+# ==============================================================================
+
+case "$1" in
+  list)
+    echo '{"status":{},"apply":{"mode":"str","ssid_2g":"str","ssid_5g":"str","password":"str","en_2g":1,"en_5g":1}}'
+    ;;
+  call)
+    case "$2" in
+      status)
+        /usr/bin/be7000-bandmode status
+        ;;
+      apply)
+        read -r input
+        m="$(echo "$input" | sed -n 's/.*"mode"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        s2="$(echo "$input" | sed -n 's/.*"ssid_2g"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        s5="$(echo "$input" | sed -n 's/.*"ssid_5g"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        pw="$(echo "$input" | sed -n 's/.*"password"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        e2="$(echo "$input" | sed -n 's/.*"en_2g"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        e5="$(echo "$input" | sed -n 's/.*"en_5g"[[:space:]]*:[[:space:]]*\([01]\).*/\1/p')"
+        /usr/bin/be7000-bandmode apply "${m:-merged}" "${s2:-BE7000_Cafe}" "${s5:-BE7000_Cafe_5G}" "${pw:-}" "${e2:-1}" "${e5:-1}"
+        ;;
+    esac
+    ;;
+esac
